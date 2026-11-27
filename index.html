@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Financiero Mensual</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #111827 !important; }
+      .print-break { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Encabezado -->
+  <header class="bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-bold text-lg">
+          $
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl font-bold tracking-tight">Control Financiero Mensual</h1>
+            <span id="badge-sync" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/30">
+              Solo respaldo local
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5">
+            Registro auditable de ingresos, gastos, traspasos y pensión •
+            <span id="estado-sesion" class="text-slate-200 font-medium">Sin sesión de Google</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+          <label for="input-mes" class="text-xs text-slate-300">Mes activo:</label>
+          <input id="input-mes" type="month" class="bg-transparent text-sm text-white focus:outline-none" />
+        </div>
+
+        <button id="btn-google-auth" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer">
+          Iniciar sesión con Google
+        </button>
+
+        <button id="btn-imprimir" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer">
+          Reporte PDF / Imprimir
+        </button>
+
+        <button id="btn-csv" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer">
+          Excel (CSV)
+        </button>
+
+        <button id="btn-export-json" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
+          Respaldo JSON
+        </button>
+
+        <label class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
+          Importar JSON
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Banner de aviso / diagnóstico -->
+    <div id="banner-aviso" class="hidden bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-4 flex items-start justify-between gap-4 no-print">
+      <div class="text-sm space-y-1">
+        <p id="banner-titulo" class="font-bold text-rose-800">Aviso de conexión / permisos</p>
+        <p id="banner-detalle" class="text-rose-800/90"></p>
+      </div>
+      <button id="btn-cerrar-aviso" type="button" class="text-xs font-semibold text-rose-700 hover:text-rose-950 shrink-0 cursor-pointer">
+        Ocultar
+      </button>
+    </div>
+
+    <!-- Encabezado imprimible del reporte -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resumen Ejecutivo</p>
+          <h2 id="titulo-mes-resumen" class="text-lg font-bold text-slate-900">Noviembre 2026</h2>
+        </div>
+        <div class="text-xs text-slate-500">
+          Traspasos excluidos del gasto real • Usuario: <span id="info-usuario" class="font-medium text-slate-700">Respaldo local</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-4">
+          <p class="text-xs font-medium text-emerald-700">Ingresos del mes</p>
+          <p id="kpi-ingresos" class="text-2xl font-bold text-emerald-900 mt-1">$0.00</p>
+        </div>
+        <div class="bg-rose-50/70 border border-rose-200/80 rounded-xl p-4">
+          <p class="text-xs font-medium text-rose-700">Gastos reales del mes</p>
+          <p id="kpi-gastos" class="text-2xl font-bold text-rose-900 mt-1">$0.00</p>
+        </div>
+        <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-4">
+          <p class="text-xs font-medium text-blue-700">Balance neto (Ingresos - Gastos)</p>
+          <p id="kpi-balance" class="text-2xl font-bold text-blue-900 mt-1">$0.00</p>
+        </div>
+        <div class="bg-slate-900 text-white rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-300">Saldo acumulado en cuentas</p>
+          <p id="kpi-saldo-total" class="text-2xl font-bold text-white mt-1">$0.00</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Saldos por cuenta -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-900">Saldos calculados por cuenta (7 cuentas)</h2>
+        <span class="text-xs text-slate-500">Incluye historial registrado</span>
+      </div>
+      <div id="grid-cuentas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- Formulario de captura -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 no-print">
+      <h2 class="text-base font-bold text-slate-900 mb-4">Registrar movimiento</h2>
+      <form id="form-movimiento" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="tipo-mov" class="block text-xs font-semibold text-slate-600 mb-1">Tipo de movimiento</label>
+          <select id="tipo-mov" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="ingreso">Ingreso</option>
+            <option value="gasto">Gasto</option>
+            <option value="traspaso">Traspaso entre cuentas</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="fecha-mov" class="block text-xs font-semibold text-slate-600 mb-1">Fecha</label>
+          <input id="fecha-mov" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        </div>
+
+        <div>
+          <label for="monto-mov" class="block text-xs font-semibold text-slate-600 mb-1">Monto (MXN)</label>
+          <input id="monto-mov" type="number" step="0.01" min="0.01" placeholder="0.00" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        </div>
+
+        <div>
+          <label for="cuenta-origen" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta origen / depósito</label>
+          <select id="cuenta-origen" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div id="campo-cuenta-destino" class="hidden">
+          <label for="cuenta-destino" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta destino (traspaso)</label>
+          <select id="cuenta-destino" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div id="campo-categoria" class="hidden">
+          <label for="categoria-mov" class="block text-xs font-semibold text-slate-600 mb-1">Categoría de gasto</label>
+          <select id="categoria-mov" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div id="campo-subconcepto" class="hidden">
+          <label for="subconcepto-mov" class="block text-xs font-semibold text-slate-600 mb-1">Subconcepto de servicio</label>
+          <select id="subconcepto-mov" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div id="campo-forma-pago" class="hidden">
+          <label for="forma-pago-mov" class="block text-xs font-semibold text-slate-600 mb-1">Forma de pago</label>
+          <select id="forma-pago-mov" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div class="md:col-span-2">
+          <label for="concepto-mov" class="block text-xs font-semibold text-slate-600 mb-1">Concepto / descripción</label>
+          <input id="concepto-mov" type="text" placeholder="Ej. Nómina quincenal, Pago CFE, Pensión alimenticia..." required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        </div>
+
+        <div class="md:col-span-2">
+          <label for="referencia-mov" class="block text-xs font-semibold text-slate-600 mb-1">Referencia / folio / nota auditable</label>
+          <input id="referencia-mov" type="text" placeholder="Opcional: clave de rastreo SPEI, recibo, etc." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        </div>
+
+        <div class="md:col-span-2 lg:col-span-4 flex items-center justify-end gap-3 pt-2">
+          <button type="reset" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer">
+            Limpiar
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer">
+            Guardar movimiento
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Desglose por categoría en el mes -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
+      <h2 class="text-base font-bold text-slate-900 mb-3">Desglose de gastos por rubro (mes seleccionado)</h2>
+      <div id="desglose-categorias" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- Tabla de movimientos -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-base font-bold text-slate-900">Movimientos del mes</h2>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <select id="filtro-tipo" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+            <option value="todos">Todos los tipos</option>
+            <option value="ingreso">Solo ingresos</option>
+            <option value="gasto">Solo gastos</option>
+            <option value="traspaso">Solo traspasos</option>
+          </select>
+          <input id="filtro-texto" type="text" placeholder="Buscar concepto, cuenta o folio..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <th class="py-2.5 pr-3">Fecha</th>
+              <th class="py-2.5 px-3">Tipo</th>
+              <th class="py-2.5 px-3">Concepto / Rubro</th>
+              <th class="py-2.5 px-3">Cuenta(s)</th>
+              <th class="py-2.5 px-3">Referencia</th>
+              <th class="py-2.5 px-3 text-right">Monto</th>
+              <th class="py-2.5 pl-3 text-right no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      deleteDoc,
+      doc,
+      query,
+      where,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /*************************************************************************
+     * 1. CONFIGURACIÓN DE FIREBASE Y CONSTANTES DEL SISTEMA
+     *************************************************************************/
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'control-gastos-divorcio';
+    const firebaseConfig = {
+      apiKey: "AIzaSyAGGVAFUaFwfQl3JmNNtrS3-wORQ1R3OBc",
+      authDomain: "control-gastos-divorcio.firebaseapp.com",
+      projectId: "control-gastos-divorcio",
+      storageBucket: "control-gastos-divorcio.firebasestorage.app",
+      messagingSenderId: "577819198218",
+      appId: "1:577819198218:web:79a3e8c577cfb3e194f0f3",
+      measurementId: "G-2KM4FL7JSS"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const db = getFirestore(firebaseApp);
+    const googleProvider = new GoogleAuthProvider();
+
+    const CUENTAS = [
+      { nombre: 'Nómina BBVA', tipo: 'Débito / Nómina', color: 'border-l-blue-700' },
+      { nombre: 'Klar Débito', tipo: 'Débito', color: 'border-l-teal-600' },
+      { nombre: 'Klar Crédito', tipo: 'Crédito', color: 'border-l-cyan-600' },
+      { nombre: 'Rappi Crédito', tipo: 'Crédito', color: 'border-l-orange-500' },
+      { nombre: 'Ualá Débito', tipo: 'Débito', color: 'border-l-rose-500' },
+      { nombre: 'Ualá Crédito', tipo: 'Crédito', color: 'border-l-indigo-600' },
+      { nombre: 'Efectivo', tipo: 'Efectivo', color: 'border-l-emerald-600' }
+    ];
+
+    const CATEGORIAS_GASTO = [
+      'Servicios',
+      'Renta',
+      'Pensión Alimenticia',
+      'Alimentos / Súper',
+      'Transporte / Gasolina',
+      'Salud / Farmacia',
+      'Educación / Hijos',
+      'Entretenimiento',
+      'Otros'
+    ];
+
+    const SUBCONCEPTOS_SERVICIOS = ['CFE', 'SIAPA', 'Totalplay', 'Otro servicio'];
+
+    const FORMAS_PAGO = [
+      'Transferencia SPEI',
+      'Tarjeta de Débito',
+      'Tarjeta de Crédito',
+      'Efectivo',
+      'Domiciliación'
+    ];
+
+    const MESES_ES = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+
+    const STORAGE_KEY_PREFIX = 'control_financiero_divorcio_v1_';
+
+    let usuarioActual = null;
+    let unsubscribeFirestore = null;
+    let movimientos = [];
+
+    // Elementos del DOM
+    const elInputMes = document.getElementById('input-mes');
+    const elBtnGoogleAuth = document.getElementById('btn-google-auth');
+    const elBadgeSync = document.getElementById('badge-sync');
+    const elEstadoSesion = document.getElementById('estado-sesion');
+    const elInfoUsuario = document.getElementById('info-usuario');
+    const elBanner = document.getElementById('banner-aviso');
+    const elBannerTitulo = document.getElementById('banner-titulo');
+    const elBannerDetalle = document.getElementById('banner-detalle');
+    const elBtnCerrarAviso = document.getElementById('btn-cerrar-aviso');
+
+    const elTipoMov = document.getElementById('tipo-mov');
+    const elFechaMov = document.getElementById('fecha-mov');
+    const elMontoMov = document.getElementById('monto-mov');
+    const elCuentaOrigen = document.getElementById('cuenta-origen');
+    const elCuentaDestino = document.getElementById('cuenta-destino');
+    const elCategoriaMov = document.getElementById('categoria-mov');
+    const elSubconceptoMov = document.getElementById('subconcepto-mov');
+    const elFormaPagoMov = document.getElementById('forma-pago-mov');
+    const elConceptoMov = document.getElementById('concepto-mov');
+    const elReferenciaMov = document.getElementById('referencia-mov');
+    const elFormMov = document.getElementById('form-movimiento');
+
+    const elCampoDestino = document.getElementById('campo-cuenta-destino');
+    const elCampoCategoria = document.getElementById('campo-categoria');
+    const elCampoSubconcepto = document.getElementById('campo-subconcepto');
+    const elCampoFormaPago = document.getElementById('campo-forma-pago');
+
+    const elFiltroTipo = document.getElementById('filtro-tipo');
+    const elFiltroTexto = document.getElementById('filtro-texto');
+    const elCuerpoTabla = document.getElementById('cuerpo-tabla');
+    const elGridCuentas = document.getElementById('grid-cuentas');
+    const elDesgloseCategorias = document.getElementById('desglose-categorias');
+
+    function formatoMXN(valor) {
+      return new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: 2
+      }).format(Number(valor) || 0);
+    }
+
+    function obtenerClaveLocal(uid) {
+      return `${STORAGE_KEY_PREFIX}${uid || 'invitado'}`;
+    }
+
+    function leerLocal(uid) {
+      try {
+        const raw = localStorage.getItem(obtenerClaveLocal(uid));
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function guardarLocal(uid, lista) {
+      try {
+        localStorage.setItem(obtenerClaveLocal(uid), JSON.stringify(lista));
+      } catch (e) {
+        console.error('Error guardando en localStorage:', e);
+      }
+    }
+
+    function mostrarAviso(titulo, detalle) {
+      elBannerTitulo.textContent = titulo;
+      elBannerDetalle.textContent = detalle;
+      elBanner.classList.remove('hidden');
+    }
+
+    function ocultarAviso() {
+      elBanner.classList.add('hidden');
+    }
+
+    function actualizarIndicadorEstado(modoNube, mensajeError = '') {
+      if (modoNube && usuarioActual) {
+        elBadgeSync.textContent = 'Sincronizado en Nube';
+        elBadgeSync.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/40';
+        elEstadoSesion.textContent = `Sesión Google: ${usuarioActual.email || usuarioActual.displayName || usuarioActual.uid}`;
+        elInfoUsuario.textContent = usuarioActual.email || usuarioActual.uid;
+        elBtnGoogleAuth.textContent = 'Cerrar sesión';
+        elBtnGoogleAuth.className = 'bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer';
+      } else {
+        elBadgeSync.textContent = 'Solo respaldo local';
+        elBadgeSync.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/30';
+        elEstadoSesion.textContent = usuarioActual
+          ? `Sesión Google (${usuarioActual.email || 'activa'}) • Respaldo local`
+          : 'Sin sesión de Google • Respaldo local';
+        elInfoUsuario.textContent = usuarioActual ? (usuarioActual.email || usuarioActual.uid) : 'Respaldo local';
+        elBtnGoogleAuth.textContent = 'Iniciar sesión con Google';
+        elBtnGoogleAuth.className = 'bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer';
+      }
+
+      if (mensajeError) {
+        mostrarAviso('Aviso de sincronización con Firebase', mensajeError);
+      }
+    }
+
+    function poblarSelects() {
+      const opcionesCuentas = CUENTAS.map(c => `<option value="${c.nombre}">${c.nombre} (${c.tipo})</option>`).join('');
+      elCuentaOrigen.innerHTML = opcionesCuentas;
+      elCuentaDestino.innerHTML = opcionesCuentas;
+      elCuentaDestino.selectedIndex = 1;
+
+      elCategoriaMov.innerHTML = CATEGORIAS_GASTO.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+      elSubconceptoMov.innerHTML = SUBCONCEPTOS_SERVICIOS.map(sub => `<option value="${sub}">${sub}</option>`).join('');
+      elFormaPagoMov.innerHTML = FORMAS_PAGO.map(fp => `<option value="${fp}">${fp}</option>`).join('');
+    }
+
+    function actualizarCamposPorTipo() {
+      const tipo = elTipoMov.value;
+      const esGasto = tipo === 'gasto';
+      const esTraspaso = tipo === 'traspaso';
+
+      elCampoDestino.classList.toggle('hidden', !esTraspaso);
+      elCampoCategoria.classList.toggle('hidden', !esGasto);
+      elCampoFormaPago.classList.toggle('hidden', !esGasto);
+      actualizarSubconceptoServicio();
+    }
+
+    function actualizarSubconceptoServicio() {
+      const mostrarSub = elTipoMov.value === 'gasto' && elCategoriaMov.value === 'Servicios';
+      elCampoSubconcepto.classList.toggle('hidden', !mostrarSub);
+    }
+
+    function obtenerColeccionUsuario(uid) {
+      return collection(db, 'artifacts', appId, 'users', uid, 'movimientos');
+    }
+
+    function suscribirFirestore(uid) {
+      if (unsubscribeFirestore) {
+        unsubscribeFirestore();
+        unsubscribeFirestore = null;
+      }
+
+      const colRef = obtenerColeccionUsuario(uid);
+      const q = query(colRef, where('uid', '==', uid));
+
+      unsubscribeFirestore = onSnapshot(
+        q,
+        (snapshot) => {
+          const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          docs.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+          movimientos = docs;
+          guardarLocal(uid, movimientos);
+          ocultarAviso();
+          actualizarIndicadorEstado(true);
+          renderizarTodo();
+        },
+        (error) => {
+          console.error('Error escuchando Firestore:', error);
+          movimientos = leerLocal(uid);
+          actualizarIndicadorEstado(
+            false,
+            `No se pudo sincronizar con Firestore (${error.code || error.message}). Verifica que las Reglas de Firestore permitan lectura/escritura a tu usuario autenticado. Tus datos locales siguen disponibles.`
+          );
+          renderizarTodo();
+        }
+      );
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      usuarioActual = user || null;
+      if (usuarioActual) {
+        movimientos = leerLocal(usuarioActual.uid);
+        actualizarIndicadorEstado(true);
+        renderizarTodo();
+        suscribirFirestore(usuarioActual.uid);
+      } else {
+        if (unsubscribeFirestore) {
+          unsubscribeFirestore();
+          unsubscribeFirestore = null;
+        }
+        movimientos = leerLocal('invitado');
+        actualizarIndicadorEstado(false);
+        renderizarTodo();
+      }
+    });
+
+    elBtnGoogleAuth.addEventListener('click', async () => {
+      try {
+        ocultarAviso();
+        if (usuarioActual) {
+          await signOut(auth);
+        } else {
+          await signInWithPopup(auth, googleProvider);
+        }
+      } catch (error) {
+        console.error('Error con autenticación de Google:', error);
+        let detalle = `${error.code || ''}: ${error.message}`;
+        if (error.code === 'auth/unauthorized-domain') {
+          detalle = 'El dominio actual no está autorizado en Firebase Console → Authentication → Settings → Authorized domains. Agrega tu dominio de GitHub Pages ahí.';
+        } else if (error.code === 'auth/configuration-not-found') {
+          detalle = 'El proveedor Google aún no está habilitado en Firebase Console → Authentication → Sign-in method.';
+        }
+        actualizarIndicadorEstado(false, detalle);
+      }
+    });
+
+    elFormMov.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tipo = elTipoMov.value;
+      const fecha = elFechaMov.value;
+      const monto = parseFloat(elMontoMov.value);
+      const cuentaOrigen = elCuentaOrigen.value;
+      const cuentaDestino = tipo === 'traspaso' ? elCuentaDestino.value : '';
+      const categoria = tipo === 'gasto' ? elCategoriaMov.value : '';
+      const subconcepto = tipo === 'gasto' && categoria === 'Servicios' ? elSubconceptoMov.value : '';
+      const formaPago = tipo === 'gasto' ? elFormaPagoMov.value : '';
+      const concepto = elConceptoMov.value.trim();
+      const referencia = elReferenciaMov.value.trim();
+
+      if (!fecha || isNaN(monto) || monto <= 0 || !concepto) return;
+      if (tipo === 'traspaso' && cuentaOrigen === cuentaDestino) {
+        mostrarAviso('Cuenta inválida', 'En un traspaso, la cuenta origen y la cuenta destino deben ser distintas.');
+        return;
+      }
+
+      const mesClave = fecha.slice(0, 7);
+      const nuevoMov = {
+        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        uid: usuarioActual ? usuarioActual.uid : 'invitado',
+        tipo,
+        fecha,
+        mes: mesClave,
+        monto,
+        cuentaOrigen,
+        cuentaDestino,
+        categoria,
+        subconcepto,
+        formaPago,
+        concepto,
+        referencia,
+        creadoEn: new Date().toISOString()
+      };
+
+      if (usuarioActual) {
+        try {
+          const { id, ...payload } = nuevoMov;
+          await addDoc(obtenerColeccionUsuario(usuarioActual.uid), {
+            ...payload,
+            timestamp: serverTimestamp()
+          });
+        } catch (error) {
+          console.error('Error guardando en Firestore, guardando en local:', error);
+          movimientos = [nuevoMov, ...movimientos];
+          guardarLocal(usuarioActual.uid, movimientos);
+          actualizarIndicadorEstado(
+            false,
+            `Se guardó en respaldo local, pero Firestore devolvió: ${error.code || error.message}. Revisa las Reglas de Firestore.`
+          );
+          renderizarTodo();
+        }
+      } else {
+        movimientos = [nuevoMov, ...movimientos];
+        guardarLocal('invitado', movimientos);
+        renderizarTodo();
+      }
+
+      elMontoMov.value = '';
+      elConceptoMov.value = '';
+      elReferenciaMov.value = '';
+      elConceptoMov.focus();
+    });
+
+    async function eliminarMovimiento(mov) {
+      const uidClave = usuarioActual ? usuarioActual.uid : 'invitado';
+      if (usuarioActual && mov.id && !String(mov.id).startsWith('local_')) {
+        try {
+          await deleteDoc(doc(db, 'artifacts', appId, 'users', usuarioActual.uid, 'movimientos', mov.id));
+          return;
+        } catch (error) {
+          console.error('Error eliminando en Firestore:', error);
+          mostrarAviso('No se pudo borrar en la nube', `${error.code || error.message}. Revisa los permisos en Firestore.`);
+          return;
+        }
+      }
+      movimientos = movimientos.filter(m => m.id !== mov.id);
+      guardarLocal(uidClave, movimientos);
+      renderizarTodo();
+    }
+
+    function calcularSaldosCuentas(lista) {
+      const saldos = {};
+      CUENTAS.forEach(c => { saldos[c.nombre] = 0; });
+
+      lista.forEach(m => {
+        const monto = Number(m.monto) || 0;
+        if (m.tipo === 'ingreso') {
+          if (m.cuentaOrigen in saldos) saldos[m.cuentaOrigen] += monto;
+        } else if (m.tipo === 'gasto') {
+          if (m.cuentaOrigen in saldos) saldos[m.cuentaOrigen] -= monto;
+        } else if (m.tipo === 'traspaso') {
+          if (m.cuentaOrigen in saldos) saldos[m.cuentaOrigen] -= monto;
+          if (m.cuentaDestino in saldos) saldos[m.cuentaDestino] += monto;
+        }
+      });
+
+      return saldos;
+    }
+
+    function renderizarTodo() {
+      const mesSel = elInputMes.value || new Date().toISOString().slice(0, 7);
+      const [anio, mesNum] = mesSel.split('-');
+      const nombreMes = MESES_ES[(parseInt(mesNum, 10) || 1) - 1] || '';
+      document.getElementById('titulo-mes-resumen').textContent = `${nombreMes} ${anio}`;
+
+      const movMes = movimientos.filter(m => (m.mes || (m.fecha || '').slice(0, 7)) === mesSel);
+
+      let totalIngresos = 0;
+      let totalGastos = 0;
+      const gastosPorRubro = {};
+      CATEGORIAS_GASTO.forEach(cat => { gastosPorRubro[cat] = 0; });
+
+      movMes.forEach(m => {
+        const monto = Number(m.monto) || 0;
+        if (m.tipo === 'ingreso') {
+          totalIngresos += monto;
+        } else if (m.tipo === 'gasto') {
+          totalGastos += monto;
+          const cat = m.categoria && (cat in gastosPorRubro) ? m.categoria : 'Otros';
+          gastosPorRubro[cat] = (gastosPorRubro[cat] || 0) + monto;
+        }
+      });
+
+      const balanceNeto = totalIngresos - totalGastos;
+      const saldos = calcularSaldosCuentas(movimientos);
+      const saldoTotal = Object.values(saldos).reduce((acc, v) => acc + v, 0);
+
+      document.getElementById('kpi-ingresos').textContent = formatoMXN(totalIngresos);
+      document.getElementById('kpi-gastos').textContent = formatoMXN(totalGastos);
+      document.getElementById('kpi-balance').textContent = formatoMXN(balanceNeto);
+      document.getElementById('kpi-saldo-total').textContent = formatoMXN(saldoTotal);
+
+      elGridCuentas.innerHTML = CUENTAS.map(c => {
+        const s = saldos[c.nombre] || 0;
+        const colorSaldo = s < 0 ? 'text-rose-700' : 'text-slate-900';
+        return `
+          <div class="border border-slate-200 border-l-4 ${c.color} rounded-lg p-3.5 bg-slate-50/50">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm text-slate-800">${c.nombre}</span>
+              <span class="text-[11px] text-slate-500">${c.tipo}</span>
+            </div>
+            <p class="text-lg font-bold ${colorSaldo} mt-1">${formatoMXN(s)}</p>
+          </div>
+        `;
+      }).join('');
+
+      elDesgloseCategorias.innerHTML = CATEGORIAS_GASTO.map(cat => {
+        const val = gastosPorRubro[cat] || 0;
+        return `
+          <div class="flex items-center justify-between border border-slate-200 rounded-lg px-3.5 py-2.5 bg-slate-50/40">
+            <span class="text-sm font-medium text-slate-700">${cat}</span>
+            <span class="text-sm font-bold text-slate-900">${formatoMXN(val)}</span>
+          </div>
+        `;
+      }).join('');
+
+      const filtroTipo = elFiltroTipo.value;
+      const filtroTexto = (elFiltroTexto.value || '').trim().toLowerCase();
+
+      const filtrados = movMes.filter(m => {
+        if (filtroTipo !== 'todos' && m.tipo !== filtroTipo) return false;
+        if (!filtroTexto) return true;
+        const textoCompuesto = [
+          m.concepto,
+          m.categoria,
+          m.subconcepto,
+          m.cuentaOrigen,
+          m.cuentaDestino,
+          m.referencia,
+          m.formaPago
+        ].join(' ').toLowerCase();
+        return textoCompuesto.includes(filtroTexto);
+      });
+
+      if (filtrados.length === 0) {
+        elCuerpoTabla.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-500">
+              No hay movimientos registrados para este filtro en ${nombreMes} ${anio}.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      elCuerpoTabla.innerHTML = '';
+      filtrados.forEach(m => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80';
+
+        let badgeTipo = '';
+        let colorMonto = 'text-slate-900';
+        let signo = '';
+        if (m.tipo === 'ingreso') {
+          badgeTipo = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Ingreso</span>';
+          colorMonto = 'text-emerald-700 font-semibold';
+          signo = '+';
+        } else if (m.tipo === 'gasto') {
+          badgeTipo = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Gasto</span>';
+          colorMonto = 'text-rose-700 font-semibold';
+          signo = '-';
+        } else {
+          badgeTipo = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">Traspaso</span>';
+          colorMonto = 'text-blue-700 font-semibold';
+        }
+
+        const detalleRubro = m.tipo === 'gasto'
+          ? `<div class="text-xs text-slate-500 mt-0.5">${m.categoria || 'Sin rubro'}${m.subconcepto ? ' • ' + m.subconcepto : ''}${m.formaPago ? ' • ' + m.formaPago : ''}</div>`
+          : '';
+
+        const cuentasTexto = m.tipo === 'traspaso'
+          ? `${m.cuentaOrigen} → ${m.cuentaDestino}`
+          : (m.cuentaOrigen || '');
+
+        tr.innerHTML = `
+          <td class="py-3 pr-3 whitespace-nowrap text-slate-700">${m.fecha || ''}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${badgeTipo}</td>
+          <td class="py-3 px-3">
+            <div class="font-medium text-slate-900">${m.concepto || ''}</div>
+            ${detalleRubro}
+          </td>
+          <td class="py-3 px-3 text-slate-700">${cuentasTexto}</td>
+          <td class="py-3 px-3 text-xs text-slate-500">${m.referencia || '—'}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap ${colorMonto}">${signo}${formatoMXN(m.monto)}</td>
+          <td class="py-3 pl-3 text-right whitespace-nowrap no-print">
+            <button type="button" class="btn-borrar text-xs font-medium text-rose-600 hover:text-rose-800 cursor-pointer">
+              Eliminar
+            </button>
+          </td>
+        `;
+
+        tr.querySelector('.btn-borrar').addEventListener('click', () => eliminarMovimiento(m));
+        elCuerpoTabla.appendChild(tr);
+      });
+    }
+
+    // Exportar CSV
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      const mesSel = elInputMes.value || new Date().toISOString().slice(0, 7);
+      const movMes = movimientos.filter(m => (m.mes || (m.fecha || '').slice(0, 7)) === mesSel);
+      const encabezados = ['Fecha', 'Tipo', 'Monto', 'Cuenta Origen', 'Cuenta Destino', 'Categoria', 'Subconcepto', 'Forma de Pago', 'Concepto', 'Referencia'];
+      const filas = movMes.map(m => [
+        m.fecha || '',
+        m.tipo || '',
+        Number(m.monto || 0).toFixed(2),
+        m.cuentaOrigen || '',
+        m.cuentaDestino || '',
+        m.categoria || '',
+        m.subconcepto || '',
+        m.formaPago || '',
+        `"${String(m.concepto || '').replace(/"/g, '""')}"`,
+        `"${String(m.referencia || '').replace(/"/g, '""')}"`
+      ].join(','));
+
+      const csv = '\uFEFF' + [encabezados.join(','), ...filas].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `control_financiero_${mesSel}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Exportar JSON
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = {
+        exportadoEn: new Date().toISOString(),
+        usuario: usuarioActual ? (usuarioActual.email || usuarioActual.uid) : 'local',
+        movimientos
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_control_financiero_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Importar JSON
+    document.getElementById('input-import-json').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const texto = await file.text();
+        const data = JSON.parse(texto);
+        const listaImportada = Array.isArray(data) ? data : (Array.isArray(data.movimientos) ? data.movimientos : []);
+        if (!listaImportada.length) {
+          mostrarAviso('Archivo sin movimientos', 'No se encontraron movimientos válidos en el JSON seleccionado.');
+          return;
+        }
+
+        const uidClave = usuarioActual ? usuarioActual.uid : 'invitado';
+        const idsExistentes = new Set(movimientos.map(m => m.id));
+        const nuevos = listaImportada
+          .filter(item => item && item.fecha && Number(item.monto) > 0 && item.concepto)
+          .map(item => ({
+            ...item,
+            id: item.id && !idsExistentes.has(item.id)
+              ? item.id
+              : `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            uid: uidClave,
+            mes: item.mes || String(item.fecha).slice(0, 7)
+          }));
+
+        if (usuarioActual) {
+          for (const mov of nuevos) {
+            const { id, ...rest } = mov;
+            await addDoc(obtenerColeccionUsuario(usuarioActual.uid), {
+              ...rest,
+              timestamp: serverTimestamp()
+            });
+          }
+        } else {
+          movimientos = [...nuevos, ...movimientos];
+          guardarLocal(uidClave, movimientos);
+          renderizarTodo();
+        }
+        ocultarAviso();
+      } catch (err) {
+        console.error('Error importando JSON:', err);
+        mostrarAviso('Error al importar JSON', 'Verifica que el archivo tenga un formato JSON válido.');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // Imprimir / PDF
+    document.getElementById('btn-imprimir').addEventListener('click', () => {
+      window.print();
+    });
+
+    // Eventos de UI
+    elTipoMov.addEventListener('change', actualizarCamposPorTipo);
+    elCategoriaMov.addEventListener('change', actualizarSubconceptoServicio);
+    elInputMes.addEventListener('change', renderizarTodo);
+    elFiltroTipo.addEventListener('change', renderizarTodo);
+    elFiltroTexto.addEventListener('input', renderizarTodo);
+    elBtnCerrarAviso.addEventListener('click', ocultarAviso);
+
+    // Inicialización
+    const hoy = new Date();
+    const hoyISO = hoy.toISOString().slice(0, 10);
+    elFechaMov.value = hoyISO;
+    elInputMes.value = hoyISO.slice(0, 7);
+    poblarSelects();
+    actualizarCamposPorTipo();
+    renderizarTodo();
+  </script>
+</body>
+</html>
