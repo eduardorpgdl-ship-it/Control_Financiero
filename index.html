@@ -89,8 +89,18 @@
               </svg>
             </div>
             <div>
-              <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Control Financiero Mensual</h1>
-              <p class="text-xs text-slate-300">Registro auditable de ingresos, gastos, traspasos y pensión</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Control Financiero Mensual</h1>
+                <!-- Indicador de estado de sincronización en la nube -->
+                <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                  <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                  <span id="syncStatusText">Conectando a la nube...</span>
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                <p class="text-xs text-slate-300">Registro auditable de ingresos, gastos, traspasos y pensión</p>
+                <span id="sessionStatusText" class="text-[11px] text-slate-400 font-mono">Sesión: verificando...</span>
+              </div>
             </div>
           </div>
 
@@ -115,21 +125,21 @@
             </button>
 
             <!-- Guardar Respaldo JSON -->
-            <button type="button" onclick="exportarRespaldoJSON()" title="Guardar respaldo completo en JSON" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
+            <button type="button" onclick="exportarRespaldoJSON()" title="Exportar respaldo completo en JSON" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
               <span class="hidden sm:inline">Respaldo JSON</span>
             </button>
 
-            <!-- Cargar Respaldo JSON -->
-            <button type="button" onclick="document.getElementById('inputRespaldoJSON').click()" title="Restaurar respaldo desde archivo JSON" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
+            <!-- Importar Respaldo JSON a la nube -->
+            <button type="button" onclick="document.getElementById('inputRespaldoJSON').click()" title="Importar respaldo JSON y migrarlo a la nube sin duplicados" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-              <span class="hidden sm:inline">Cargar JSON</span>
+              <span class="hidden sm:inline">Importar JSON</span>
             </button>
             <input type="file" id="inputRespaldoJSON" accept=".json,application/json" class="hidden" onchange="procesarArchivoRespaldo(event)" />
 
             <!-- Cargar Ejemplo -->
             <button type="button" onclick="solicitarCargarEjemplo()" title="Cargar datos ilustrativos en el mes activo" class="inline-flex items-center gap-1 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 border border-indigo-400/30 text-xs font-medium px-2.5 py-2.5 rounded-xl transition">
-              <span>Ejemplo</span>
+              <span>Cargar Ejemplo</span>
             </button>
           </div>
         </div>
@@ -587,13 +597,37 @@
   <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ===================================================================== -->
-  <!-- LÓGICA DE LA APLICACIÓN (JAVASCRIPT PURO)                             -->
+  <!-- LÓGICA DE LA APLICACIÓN CON FIREBASE (AUTH + CLOUD FIRESTORE)         -->
   <!-- ===================================================================== -->
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     /*************************************************************************
-     * 1. CONFIGURACIÓN Y CONSTANTES DEL SISTEMA
+     * 1. CONFIGURACIÓN DE FIREBASE Y CONSTANTES DEL SISTEMA
      *************************************************************************/
-    const STORAGE_KEY = 'control_financiero_mensual_v2';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = JSON.parse(
+      typeof __firebase_config !== 'undefined' ? __firebase_config : '{}'
+    );
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const db = getFirestore(firebaseApp);
 
     const CUENTAS = [
       { nombre: 'Nómina BBVA', tipo: 'Débito / Nómina', color: 'border-l-blue-700' },
@@ -639,24 +673,51 @@
     let pestanaActiva = 'gasto';
     let idEnEdicion = null;
     let accionModalConfirmar = null;
+    let currentUser = null;
+    let unsubscribeMovimientos = null;
 
     /*************************************************************************
-     * 3. INICIALIZACIÓN Y PERSISTENCIA (LOCALSTORAGE)
+     * 3. UTILIDADES DE RUTAS FIRESTORE E INDICADOR DE NUBE
      *************************************************************************/
-    function inicializarApp() {
-      try {
-        const guardado = localStorage.getItem(STORAGE_KEY);
-        if (guardado) {
-          const parsed = JSON.parse(guardado);
-          if (Array.isArray(parsed)) {
-            movimientos = parsed;
-          }
-        }
-      } catch (err) {
-        console.error('Error leyendo localStorage:', err);
-        mostrarToast('No se pudieron leer los datos guardados localmente.', 'error');
-      }
+    function obtenerColeccionUsuario() {
+      if (!currentUser) return null;
+      return collection(db, 'artifacts', appId, 'users', currentUser.uid, 'movimientos');
+    }
 
+    function obtenerDocMovimiento(id) {
+      if (!currentUser) return null;
+      return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'movimientos', id);
+    }
+
+    function actualizarEstadoNube(estado, textoPersonalizado = '') {
+      const badge = document.getElementById('syncStatusBadge');
+      const dot = document.getElementById('syncStatusDot');
+      const text = document.getElementById('syncStatusText');
+      if (!badge || !dot || !text) return;
+
+      if (estado === 'sincronizado') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        text.textContent = textoPersonalizado || 'Sincronizado en la nube';
+      } else if (estado === 'guardando') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/30';
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+        text.textContent = textoPersonalizado || 'Guardando...';
+      } else if (estado === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/30';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        text.textContent = textoPersonalizado || 'Error de sincronización';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        text.textContent = textoPersonalizado || 'Conectando a la nube...';
+      }
+    }
+
+    /*************************************************************************
+     * 4. INICIALIZACIÓN, AUTENTICACIÓN Y SUSCRIPCIÓN EN TIEMPO REAL
+     *************************************************************************/
+    async function inicializarApp() {
       // Poblar selectores de cuentas
       poblarSelectoresCuentas();
 
@@ -689,15 +750,80 @@
       cambiarPestana('gasto');
       toggleSubconceptoServicio();
       renderTodo();
+
+      // Iniciar autenticación antes de cualquier consulta a Firestore
+      await iniciarSesionYSincronizar();
     }
 
-    function guardarStorage() {
+    async function iniciarSesionYSincronizar() {
+      actualizarEstadoNube('conectando', 'Conectando a la nube...');
+      const sessionEl = document.getElementById('sessionStatusText');
+
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(movimientos));
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
       } catch (err) {
-        console.error('Error guardando en localStorage:', err);
-        mostrarToast('Error al guardar en memoria del navegador.', 'error');
+        console.error('Error al autenticar con Firebase:', err);
+        actualizarEstadoNube('error', 'Sin conexión a la nube');
+        if (sessionEl) sessionEl.textContent = 'Sesión: error de acceso';
+        mostrarToast('No se pudo conectar con el servicio en la nube.', 'error');
+        return;
       }
+
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (!user) {
+          if (unsubscribeMovimientos) {
+            unsubscribeMovimientos();
+            unsubscribeMovimientos = null;
+          }
+          actualizarEstadoNube('error', 'Sesión desconectada');
+          if (sessionEl) sessionEl.textContent = 'Sesión: inactiva';
+          return;
+        }
+
+        if (sessionEl) {
+          sessionEl.textContent = `Sesión activa • UID: ${user.uid}`;
+        }
+        suscribirMovimientosFirestore();
+      });
+    }
+
+    function suscribirMovimientosFirestore() {
+      if (!currentUser) return;
+      if (unsubscribeMovimientos) {
+        unsubscribeMovimientos();
+      }
+
+      const colRef = obtenerColeccionUsuario();
+      actualizarEstadoNube('conectando', 'Sincronizando datos...');
+
+      unsubscribeMovimientos = onSnapshot(
+        colRef,
+        (snapshot) => {
+          const lista = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            lista.push({
+              ...data,
+              id: data.id || docSnap.id,
+              monto: Number(data.monto) || 0
+            });
+          });
+          // Ordenar en memoria (regla de consultas simples)
+          movimientos = lista.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+          actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+          renderTodo();
+        },
+        (error) => {
+          console.error('Error en suscripción Firestore:', error);
+          actualizarEstadoNube('error', 'Error al sincronizar');
+          mostrarToast('Error de lectura en tiempo real con la nube.', 'error');
+        }
+      );
     }
 
     function poblarSelectoresCuentas() {
@@ -726,7 +852,7 @@
     }
 
     /*************************************************************************
-     * 4. UTILIDADES DE FORMATO Y FECHAS
+     * 5. UTILIDADES DE FORMATO Y FECHAS
      *************************************************************************/
     function formatoMoneda(valor) {
       const num = Number(valor) || 0;
@@ -750,8 +876,21 @@
       return 'mov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     }
 
+    function firmaMovimiento(m) {
+      return [
+        m.fecha || '',
+        m.tipo || '',
+        Number(m.monto || 0).toFixed(2),
+        (m.categoria || '').trim().toLowerCase(),
+        (m.subconcepto || '').trim().toLowerCase(),
+        (m.cuentaOrigen || '').trim().toLowerCase(),
+        (m.cuentaDestino || '').trim().toLowerCase(),
+        (m.descripcion || '').trim().toLowerCase()
+      ].join('|');
+    }
+
     /*************************************************************************
-     * 5. CONTROL DE PESTAÑAS Y FORMULARIOS
+     * 6. CONTROL DE PESTAÑAS Y FORMULARIOS
      *************************************************************************/
     function cambiarPestana(tipo) {
       pestanaActiva = tipo;
@@ -796,10 +935,15 @@
     }
 
     /*************************************************************************
-     * 6. ALTA, EDICIÓN, DUPLICACIÓN Y ELIMINACIÓN DE MOVIMIENTOS
+     * 7. ALTA, EDICIÓN, DUPLICACIÓN Y ELIMINACIÓN EN CLOUD FIRESTORE
      *************************************************************************/
-    function guardarGasto(e) {
+    async function guardarGasto(e) {
       e.preventDefault();
+      if (!currentUser) {
+        mostrarToast('Esperando conexión con la nube. Intenta de nuevo en un segundo.', 'error');
+        return;
+      }
+
       const monto = parseFloat(document.getElementById('gastoMonto').value);
       const fecha = document.getElementById('gastoFecha').value;
       const categoria = document.getElementById('gastoCategoria').value;
@@ -825,17 +969,25 @@
         cuentaDestino: '',
         formaPago,
         descripcion,
-        referencia
+        referencia,
+        actualizadoEn: new Date().toISOString()
       };
 
-      persistirRegistro(registro, 'Gasto');
-      document.getElementById('gastoMonto').value = '';
-      document.getElementById('gastoDescripcion').value = '';
-      document.getElementById('gastoReferencia').value = '';
+      const ok = await persistirRegistroFirestore(registro, 'Gasto');
+      if (ok) {
+        document.getElementById('gastoMonto').value = '';
+        document.getElementById('gastoDescripcion').value = '';
+        document.getElementById('gastoReferencia').value = '';
+      }
     }
 
-    function guardarIngreso(e) {
+    async function guardarIngreso(e) {
       e.preventDefault();
+      if (!currentUser) {
+        mostrarToast('Esperando conexión con la nube. Intenta de nuevo en un segundo.', 'error');
+        return;
+      }
+
       const monto = parseFloat(document.getElementById('ingresoMonto').value);
       const fecha = document.getElementById('ingresoFecha').value;
       const concepto = document.getElementById('ingresoConcepto').value;
@@ -859,17 +1011,25 @@
         cuentaDestino,
         formaPago: 'Depósito / Nómina',
         descripcion,
-        referencia
+        referencia,
+        actualizadoEn: new Date().toISOString()
       };
 
-      persistirRegistro(registro, 'Ingreso');
-      document.getElementById('ingresoMonto').value = '';
-      document.getElementById('ingresoDescripcion').value = '';
-      document.getElementById('ingresoReferencia').value = '';
+      const ok = await persistirRegistroFirestore(registro, 'Ingreso');
+      if (ok) {
+        document.getElementById('ingresoMonto').value = '';
+        document.getElementById('ingresoDescripcion').value = '';
+        document.getElementById('ingresoReferencia').value = '';
+      }
     }
 
-    function guardarTraspaso(e) {
+    async function guardarTraspaso(e) {
       e.preventDefault();
+      if (!currentUser) {
+        mostrarToast('Esperando conexión con la nube. Intenta de nuevo en un segundo.', 'error');
+        return;
+      }
+
       const monto = parseFloat(document.getElementById('traspasoMonto').value);
       const fecha = document.getElementById('traspasoFecha').value;
       const cuentaOrigen = document.getElementById('traspasoCuentaOrigen').value;
@@ -898,36 +1058,48 @@
         cuentaDestino,
         formaPago,
         descripcion,
-        referencia
+        referencia,
+        actualizadoEn: new Date().toISOString()
       };
 
-      persistirRegistro(registro, 'Traspaso');
-      document.getElementById('traspasoMonto').value = '';
-      document.getElementById('traspasoDescripcion').value = '';
-      document.getElementById('traspasoReferencia').value = '';
+      const ok = await persistirRegistroFirestore(registro, 'Traspaso');
+      if (ok) {
+        document.getElementById('traspasoMonto').value = '';
+        document.getElementById('traspasoDescripcion').value = '';
+        document.getElementById('traspasoReferencia').value = '';
+      }
     }
 
-    function persistirRegistro(registro, etiqueta) {
+    async function persistirRegistroFirestore(registro, etiqueta) {
+      if (!currentUser) return false;
       const fueEdicion = Boolean(idEnEdicion);
-      if (fueEdicion) {
-        const idx = movimientos.findIndex(m => m.id === idEnEdicion);
-        if (idx !== -1) movimientos[idx] = registro;
-        cancelarEdicion();
-        mostrarToast(`${etiqueta} actualizado correctamente.`, 'success');
-      } else {
-        movimientos.unshift(registro);
-        mostrarToast(`${etiqueta} registrado en ${nombreMesAnio(registro.fecha.slice(0, 7))}.`, 'success');
-      }
+      actualizarEstadoNube('guardando', 'Guardando...');
 
-      // Si el movimiento pertenece a otro mes, cambiar automáticamente al mes del movimiento para que el usuario lo vea
-      const mesMov = registro.fecha.slice(0, 7);
-      const mesActualSel = document.getElementById('mesActivo').value;
-      if (mesMov && mesMov !== mesActualSel) {
-        document.getElementById('mesActivo').value = mesMov;
-      }
+      try {
+        const docRef = obtenerDocMovimiento(registro.id);
+        await setDoc(docRef, registro);
 
-      guardarStorage();
-      renderTodo();
+        if (fueEdicion) {
+          cancelarEdicion();
+          mostrarToast(`${etiqueta} actualizado y sincronizado en la nube.`, 'success');
+        } else {
+          mostrarToast(`${etiqueta} guardado en la nube (${nombreMesAnio(registro.fecha.slice(0, 7))}).`, 'success');
+        }
+
+        const mesMov = registro.fecha.slice(0, 7);
+        const mesActualSel = document.getElementById('mesActivo').value;
+        if (mesMov && mesMov !== mesActualSel) {
+          document.getElementById('mesActivo').value = mesMov;
+        }
+
+        actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+        return true;
+      } catch (err) {
+        console.error('Error guardando movimiento en Firestore:', err);
+        actualizarEstadoNube('error', 'Error al guardar');
+        mostrarToast('No se pudo guardar el movimiento en la nube.', 'error');
+        return false;
+      }
     }
 
     function editarMovimiento(id) {
@@ -982,26 +1154,47 @@
       sincronizarFechasFormularioConMes();
     }
 
-    function duplicarMovimiento(id) {
+    async function duplicarMovimiento(id) {
+      if (!currentUser) return;
       const mov = movimientos.find(m => m.id === id);
       if (!mov) return;
-      const copia = { ...mov, id: generarId() };
-      movimientos.unshift(copia);
-      guardarStorage();
-      renderTodo();
-      mostrarToast('Movimiento duplicado.', 'info');
+
+      const copia = {
+        ...mov,
+        id: generarId(),
+        actualizadoEn: new Date().toISOString()
+      };
+
+      actualizarEstadoNube('guardando', 'Duplicando...');
+      try {
+        await setDoc(obtenerDocMovimiento(copia.id), copia);
+        actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+        mostrarToast('Movimiento duplicado en la nube.', 'info');
+      } catch (err) {
+        console.error('Error duplicando movimiento:', err);
+        actualizarEstadoNube('error', 'Error al duplicar');
+        mostrarToast('No se pudo duplicar el movimiento.', 'error');
+      }
     }
 
-    function eliminarMovimiento(id) {
+    async function eliminarMovimiento(id) {
+      if (!currentUser) return;
       if (idEnEdicion === id) cancelarEdicion();
-      movimientos = movimientos.filter(m => m.id !== id);
-      guardarStorage();
-      renderTodo();
-      mostrarToast('Movimiento eliminado.', 'info');
+
+      actualizarEstadoNube('guardando', 'Eliminando...');
+      try {
+        await deleteDoc(obtenerDocMovimiento(id));
+        actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+        mostrarToast('Movimiento eliminado de la nube.', 'info');
+      } catch (err) {
+        console.error('Error eliminando movimiento:', err);
+        actualizarEstadoNube('error', 'Error al eliminar');
+        mostrarToast('No se pudo eliminar el movimiento.', 'error');
+      }
     }
 
     /*************************************************************************
-     * 7. CÁLCULOS FINANCIEROS DEL MES ACTIVO
+     * 8. CÁLCULOS FINANCIEROS DEL MES ACTIVO
      *************************************************************************/
     function obtenerMovimientosDelMes(mes) {
       if (!mes) return [...movimientos];
@@ -1080,7 +1273,7 @@
     }
 
     /*************************************************************************
-     * 8. RENDERIZADO DE LA INTERFAZ
+     * 9. RENDERIZADO DE LA INTERFAZ
      *************************************************************************/
     function renderTodo() {
       const mesActivo = document.getElementById('mesActivo').value;
@@ -1088,7 +1281,6 @@
       const movsMes = obtenerMovimientosDelMes(mesActivo);
       const resumen = calcularResumenFinanciero(movsMes);
 
-      // Banner vacío
       const bannerVacio = document.getElementById('bannerVacio');
       if (movsMes.length === 0) {
         document.getElementById('bannerMesTexto').textContent = labelMes;
@@ -1097,10 +1289,8 @@
         bannerVacio.classList.add('hidden');
       }
 
-      // Título mes
       document.getElementById('tituloMesResumen').textContent = labelMes;
 
-      // KPIs
       document.getElementById('kpiIngresos').textContent = formatoMoneda(resumen.totalIngresos);
       document.getElementById('kpiIngresosSub').textContent = `${resumen.ingresos.length} depósito(s) registrado(s)`;
 
@@ -1119,13 +1309,8 @@
       const pctPension = resumen.totalIngresos > 0 ? ((resumen.totalPension / resumen.totalIngresos) * 100).toFixed(1) : '0.0';
       document.getElementById('kpiPensionSub').textContent = `${pctPension}% de los ingresos del mes`;
 
-      // Renderizar tarjetas de cuentas
       renderPanelCuentas(resumen.porCuenta);
-
-      // Renderizar desgloses visuales
       renderDesgloses(resumen);
-
-      // Renderizar tabla de historial
       renderHistorial();
     }
 
@@ -1163,7 +1348,6 @@
     function renderDesgloses(resumen) {
       document.getElementById('badgeTotalGastosDesglose').textContent = formatoMoneda(resumen.totalGastos);
 
-      // Categorías con barras y subconceptos de Servicios
       const contCat = document.getElementById('desgloseCategorias');
       contCat.innerHTML = resumen.porCategoria.map(cat => {
         const isPension = cat.nombre === 'Pensión Alimenticia';
@@ -1203,7 +1387,6 @@
         `;
       }).join('');
 
-      // Gastos por cuenta de origen
       const ulCuentas = document.getElementById('desgloseCuentasGasto');
       ulCuentas.innerHTML = resumen.porCuenta.map(c => `
         <li class="py-2 flex items-center justify-between">
@@ -1212,7 +1395,6 @@
         </li>
       `).join('');
 
-      // Gastos por forma de pago
       const ulPago = document.getElementById('desgloseFormasPago');
       ulPago.innerHTML = resumen.porFormaPago.map(fp => `
         <li class="py-2 flex items-center justify-between">
@@ -1338,7 +1520,7 @@
     }
 
     /*************************************************************************
-     * 9. REPORTE PDF / IMPRESIÓN FORMAL ESTRUCTURADA
+     * 10. REPORTE PDF / IMPRESIÓN FORMAL ESTRUCTURADA
      *************************************************************************/
     function imprimirReporteMensual() {
       const mesActivo = document.getElementById('mesActivo').value;
@@ -1418,7 +1600,6 @@
           </div>
         </div>
 
-        <!-- Resumen Ejecutivo -->
         <div class="grid grid-cols-4 gap-3 mb-5 avoid-break">
           <div class="border border-slate-300 rounded-lg p-3">
             <div class="text-[10px] uppercase font-bold text-slate-500">Ingresos Totales</div>
@@ -1438,7 +1619,6 @@
           </div>
         </div>
 
-        <!-- Desglose por Categoría y Resumen por Cuenta lado a lado -->
         <div class="grid grid-cols-2 gap-4 mb-6 avoid-break">
           <div>
             <h2 class="text-xs font-bold uppercase tracking-wider bg-slate-100 px-2.5 py-1.5 border border-slate-300 text-navy-900">Desglose de Gastos por Categoría</h2>
@@ -1485,7 +1665,6 @@
           </div>
         </div>
 
-        <!-- Tabla 1: Ingresos -->
         <div class="mb-5">
           <h2 class="text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-900 px-2.5 py-1.5 border border-emerald-200">1. Relación de Ingresos (${res.ingresos.length})</h2>
           <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
@@ -1508,7 +1687,6 @@
           </table>
         </div>
 
-        <!-- Tabla 2: Gastos Reales -->
         <div class="mb-5">
           <h2 class="text-xs font-bold uppercase tracking-wider bg-rose-50 text-rose-900 px-2.5 py-1.5 border border-rose-200">2. Relación de Gastos Reales (${res.gastos.length})</h2>
           <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
@@ -1532,7 +1710,6 @@
           </table>
         </div>
 
-        <!-- Tabla 3: Traspasos entre Cuentas -->
         <div class="mb-6">
           <h2 class="text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-900 px-2.5 py-1.5 border border-indigo-200">3. Traspasos y Pagos entre Cuentas Propias (${res.traspasos.length}) — Solo Trazabilidad (No duplican gasto)</h2>
           <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
@@ -1566,7 +1743,7 @@
     }
 
     /*************************************************************************
-     * 10. EXPORTACIÓN A EXCEL (CSV UTF-8 BOM) Y RESPALDO JSON
+     * 11. EXPORTACIÓN CSV Y RESPALDO / MIGRACIÓN JSON A FIRESTORE
      *************************************************************************/
     function csvEscape(val) {
       const s = String(val ?? '');
@@ -1584,7 +1761,6 @@
       const res = calcularResumenFinanciero(movsMes);
       const lineas = [];
 
-      // Bloque de Resumen Mensual
       lineas.push([csvEscape(`ESTADO DE INGRESOS Y GASTOS MENSUAL - ${nombreMesAnio(mesActivo)}`)].join(','));
       lineas.push([csvEscape('Concepto'), csvEscape('Importe (MXN)')].join(','));
       lineas.push([csvEscape('Ingresos Totales'), res.totalIngresos.toFixed(2)].join(','));
@@ -1594,14 +1770,12 @@
       lineas.push([csvEscape('Total Traspasos entre Cuentas (Trazabilidad)'), res.totalTraspasos.toFixed(2)].join(','));
       lineas.push('');
 
-      // Resumen por cuenta
       lineas.push([csvEscape('RESUMEN POR CUENTA'), csvEscape('Entradas'), csvEscape('Salidas'), csvEscape('Saldo Neto')].join(','));
       res.porCuenta.forEach(c => {
         lineas.push([csvEscape(c.nombre), c.entradas.toFixed(2), c.salidas.toFixed(2), c.neto.toFixed(2)].join(','));
       });
       lineas.push('');
 
-      // Tabla estructurada de movimientos
       lineas.push([
         csvEscape('Fecha'),
         csvEscape('Tipo'),
@@ -1638,20 +1812,25 @@
     function exportarRespaldoJSON() {
       const payload = {
         aplicacion: 'Control Financiero Mensual',
-        version: 2,
+        version: 3,
         fechaRespaldo: new Date().toISOString(),
         totalRegistros: movimientos.length,
         movimientos
       };
       const fechaStr = new Date().toISOString().slice(0, 10);
       descargarArchivo(JSON.stringify(payload, null, 2), `Respaldo_Control_Financiero_${fechaStr}.json`, 'application/json');
-      mostrarToast('Respaldo JSON guardado correctamente.', 'success');
+      mostrarToast('Respaldo JSON descargado correctamente.', 'success');
     }
 
     function procesarArchivoRespaldo(event) {
       const file = event.target.files && event.target.files[0];
       event.target.value = '';
       if (!file) return;
+
+      if (!currentUser) {
+        mostrarToast('Espera a que se conecte con la nube antes de importar.', 'error');
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -1662,15 +1841,51 @@
             throw new Error('Formato de respaldo inválido.');
           }
 
+          // Detectar registros nuevos evitando duplicados por ID o por firma de contenido
+          const idsExistentes = new Set(movimientos.map(m => m.id));
+          const firmasExistentes = new Set(movimientos.map(firmaMovimiento));
+
+          const nuevosParaSubir = [];
+          let omitidos = 0;
+
+          listaImportada.forEach((item) => {
+            if (!item || !item.tipo || !item.fecha) return;
+            const normalizado = {
+              id: item.id ? String(item.id) : generarId(),
+              tipo: item.tipo,
+              fecha: item.fecha,
+              monto: Number(item.monto) || 0,
+              categoria: item.categoria || 'Otros',
+              subconcepto: item.subconcepto || '',
+              cuentaOrigen: item.cuentaOrigen || '',
+              cuentaDestino: item.cuentaDestino || '',
+              formaPago: item.formaPago || 'Transferencia SPEI',
+              descripcion: item.descripcion || '',
+              referencia: item.referencia || '',
+              actualizadoEn: new Date().toISOString()
+            };
+
+            const firma = firmaMovimiento(normalizado);
+            if (idsExistentes.has(normalizado.id) || firmasExistentes.has(firma)) {
+              omitidos++;
+            } else {
+              idsExistentes.add(normalizado.id);
+              firmasExistentes.add(firma);
+              nuevosParaSubir.push(normalizado);
+            }
+          });
+
+          if (nuevosParaSubir.length === 0) {
+            mostrarToast(`Todos los registros de "${file.name}" ya existen en la nube (${omitidos} duplicados omitidos).`, 'info');
+            return;
+          }
+
           abrirModal(
-            'Restaurar Respaldo JSON',
-            `Se encontraron ${listaImportada.length} movimiento(s) en el archivo "${file.name}". Al restaurar, se reemplazará el historial actual guardado en este navegador.`,
-            'Restaurar respaldo',
-            () => {
-              movimientos = listaImportada;
-              guardarStorage();
-              renderTodo();
-              mostrarToast(`Respaldo restaurado (${movimientos.length} movimientos).`, 'success');
+            'Migrar Respaldo JSON a la Nube',
+            `Se encontraron ${nuevosParaSubir.length} movimiento(s) nuevo(s) en "${file.name}"${omitidos > 0 ? ` (${omitidos} duplicado(s) se omitirán automáticamente)` : ''}. ¿Deseas subirlos ahora a tu cuenta en la nube?`,
+            'Subir a la nube',
+            async () => {
+              await subirLoteAFirestore(nuevosParaSubir, `Se migraron ${nuevosParaSubir.length} movimiento(s) a la nube.`);
             }
           );
         } catch (err) {
@@ -1679,6 +1894,30 @@
         }
       };
       reader.readAsText(file);
+    }
+
+    async function subirLoteAFirestore(registros, mensajeExito) {
+      if (!currentUser || !registros.length) return;
+      actualizarEstadoNube('guardando', `Guardando ${registros.length} registros...`);
+
+      try {
+        const tamLote = 400;
+        for (let i = 0; i < registros.length; i += tamLote) {
+          const chunk = registros.slice(i, i + tamLote);
+          const batch = writeBatch(db);
+          chunk.forEach((reg) => {
+            const docRef = obtenerDocMovimiento(reg.id);
+            batch.set(docRef, reg);
+          });
+          await batch.commit();
+        }
+        actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+        mostrarToast(mensajeExito, 'success');
+      } catch (err) {
+        console.error('Error subiendo lote a Firestore:', err);
+        actualizarEstadoNube('error', 'Error al guardar lote');
+        mostrarToast('Hubo un error al subir los movimientos a la nube.', 'error');
+      }
     }
 
     function descargarArchivo(contenido, nombreArchivo, tipoMime) {
@@ -1694,15 +1933,19 @@
     }
 
     /*************************************************************************
-     * 11. DATOS DE EJEMPLO Y BORRADO SEGURO (CON MODAL)
+     * 12. DATOS DE EJEMPLO Y BORRADO SEGURO EN FIRESTORE
      *************************************************************************/
     function solicitarCargarEjemplo() {
+      if (!currentUser) {
+        mostrarToast('Esperando conexión con la nube.', 'error');
+        return;
+      }
       const mes = document.getElementById('mesActivo').value;
       const movsMes = obtenerMovimientosDelMes(mes);
       if (movsMes.length > 0) {
         abrirModal(
           'Cargar ejemplo ilustrativo',
-          `Ya existen ${movsMes.length} movimientos en ${nombreMesAnio(mes)}. ¿Deseas agregar los movimientos de ejemplo adicionales a este mes?`,
+          `Ya existen ${movsMes.length} movimientos en ${nombreMesAnio(mes)}. ¿Deseas agregar los movimientos de ejemplo adicionales a este mes en la nube?`,
           'Agregar ejemplo',
           () => cargarDatosEjemplo(mes)
         );
@@ -1711,67 +1954,70 @@
       }
     }
 
-    function cargarDatosEjemplo(mes) {
+    async function cargarDatosEjemplo(mes) {
+      if (!currentUser) return;
+      const ahora = new Date().toISOString();
       const ejemplos = [
         {
           id: generarId(), tipo: 'ingreso', fecha: `${mes}-01`, monto: 18500,
           categoria: 'Nómina Quincenal', subconcepto: '', cuentaOrigen: '', cuentaDestino: 'Nómina BBVA',
-          formaPago: 'Depósito / Nómina', descripcion: 'Pago 1ra quincena de nómina', referencia: 'NOM-Q1'
+          formaPago: 'Depósito / Nómina', descripcion: 'Pago 1ra quincena de nómina', referencia: 'NOM-Q1', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'ingreso', fecha: `${mes}-15`, monto: 18500,
           categoria: 'Nómina Quincenal', subconcepto: '', cuentaOrigen: '', cuentaDestino: 'Nómina BBVA',
-          formaPago: 'Depósito / Nómina', descripcion: 'Pago 2da quincena de nómina', referencia: 'NOM-Q2'
+          formaPago: 'Depósito / Nómina', descripcion: 'Pago 2da quincena de nómina', referencia: 'NOM-Q2', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'gasto', fecha: `${mes}-02`, monto: 8000,
           categoria: 'Pensión Alimenticia', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: '',
-          formaPago: 'Transferencia SPEI', descripcion: 'Depósito mensual de pensión alimenticia', referencia: 'SPEI-PEN-001'
+          formaPago: 'Transferencia SPEI', descripcion: 'Depósito mensual de pensión alimenticia', referencia: 'SPEI-PEN-001', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'gasto', fecha: `${mes}-03`, monto: 7500,
           categoria: 'Renta', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: '',
-          formaPago: 'Transferencia SPEI', descripcion: 'Renta mensual departamento', referencia: 'SPEI-REN-002'
+          formaPago: 'Transferencia SPEI', descripcion: 'Renta mensual departamento', referencia: 'SPEI-REN-002', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'traspaso', fecha: `${mes}-04`, monto: 1000,
           categoria: 'Traspaso entre cuentas', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: 'Rappi Crédito',
-          formaPago: 'Transferencia SPEI', descripcion: 'Traspaso de BBVA a Rappi Crédito para gastos', referencia: 'SPEI-RAP-1000'
+          formaPago: 'Transferencia SPEI', descripcion: 'Traspaso de BBVA a Rappi Crédito para gastos', referencia: 'SPEI-RAP-1000', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'gasto', fecha: `${mes}-05`, monto: 890,
           categoria: 'Alimentos / Súper', subconcepto: '', cuentaOrigen: 'Rappi Crédito', cuentaDestino: '',
-          formaPago: 'Tarjeta de Crédito', descripcion: 'Compra de despensa semanal en Súper', referencia: 'TKT-SUP-412'
-        },
-        {
-          id: generarId(), tipo: 'gasto', fecha: `${mes}-08`, monto: 680,
-          categoria: 'Servicios', subconcepto: 'CFE', cuentaOrigen: 'Klar Débito', cuentaDestino: '',
-          formaPago: 'Tarjeta de Débito', descripcion: 'Recibo bimestral de luz CFE', referencia: 'CFE-99421'
+          formaPago: 'Tarjeta de Crédito', descripcion: 'Compra de despensa semanal en Súper', referencia: 'TKT-SUP-412', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'traspaso', fecha: `${mes}-07`, monto: 1500,
           categoria: 'Traspaso entre cuentas', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: 'Klar Débito',
-          formaPago: 'Transferencia SPEI', descripcion: 'Fondeo a Klar Débito para pago de servicios', referencia: 'SPEI-KLR-1500'
+          formaPago: 'Transferencia SPEI', descripcion: 'Fondeo a Klar Débito para pago de servicios', referencia: 'SPEI-KLR-1500', actualizadoEn: ahora
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-08`, monto: 680,
+          categoria: 'Servicios', subconcepto: 'CFE', cuentaOrigen: 'Klar Débito', cuentaDestino: '',
+          formaPago: 'Tarjeta de Débito', descripcion: 'Recibo bimestral de luz CFE', referencia: 'CFE-99421', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'gasto', fecha: `${mes}-10`, monto: 340,
           categoria: 'Servicios', subconcepto: 'SIAPA', cuentaOrigen: 'Klar Débito', cuentaDestino: '',
-          formaPago: 'Tarjeta de Débito', descripcion: 'Pago mensual de agua SIAPA', referencia: 'SIAPA-7721'
+          formaPago: 'Tarjeta de Débito', descripcion: 'Pago mensual de agua SIAPA', referencia: 'SIAPA-7721', actualizadoEn: ahora
         },
         {
           id: generarId(), tipo: 'gasto', fecha: `${mes}-12`, monto: 729,
           categoria: 'Servicios', subconcepto: 'Totalplay', cuentaOrigen: 'Ualá Crédito', cuentaDestino: '',
-          formaPago: 'Domiciliación', descripcion: 'Internet y telefonía Totalplay', referencia: 'TP-88401'
+          formaPago: 'Domiciliación', descripcion: 'Internet y telefonía Totalplay', referencia: 'TP-88401', actualizadoEn: ahora
         }
       ];
 
-      movimientos = [...ejemplos, ...movimientos];
-      guardarStorage();
-      renderTodo();
-      mostrarToast(`Ejemplo cargado en ${nombreMesAnio(mes)}. Revisa cómo el traspaso a Rappi no duplica el gasto.`, 'success');
+      await subirLoteAFirestore(
+        ejemplos,
+        `Ejemplo guardado en la nube para ${nombreMesAnio(mes)}.`
+      );
     }
 
     function solicitarBorrarMesOAll() {
+      if (!currentUser) return;
       const mes = document.getElementById('mesActivo').value;
       const movsMes = obtenerMovimientosDelMes(mes);
       if (movimientos.length === 0) {
@@ -1788,33 +2034,56 @@
         </label>
         <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
           <input type="radio" name="alcanceBorrado" value="todo" class="text-rose-600 focus:ring-rose-500" />
-          <span>Borrar <strong>todo el historial</strong> (${movimientos.length} registros)</span>
+          <span>Borrar <strong>todo el historial en la nube</strong> (${movimientos.length} registros)</span>
         </label>
       `;
 
       abrirModal(
-        'Eliminar registros',
-        'Esta acción no se puede deshacer. Te recomendamos guardar un Respaldo JSON antes de continuar.',
+        'Eliminar registros de la nube',
+        'Esta acción eliminará los movimientos seleccionados de tu cuenta en la nube y no se puede deshacer. Te recomendamos descargar un Respaldo JSON antes de continuar.',
         'Eliminar definitivamente',
-        () => {
+        async () => {
           const alcance = document.querySelector('input[name="alcanceBorrado"]:checked')?.value || 'mes';
-          if (alcance === 'todo') {
-            movimientos = [];
-            mostrarToast('Se eliminó todo el historial.', 'info');
-          } else {
-            movimientos = movimientos.filter(m => !m.fecha || !m.fecha.startsWith(mes));
-            mostrarToast(`Se eliminaron los registros de ${nombreMesAnio(mes)}.`, 'info');
+          const aEliminar = alcance === 'todo'
+            ? [...movimientos]
+            : movimientos.filter(m => m.fecha && m.fecha.startsWith(mes));
+
+          if (aEliminar.length === 0) {
+            mostrarToast('No hay registros en ese rango para eliminar.', 'info');
+            return;
           }
-          cancelarEdicion();
-          guardarStorage();
-          renderTodo();
+
+          actualizarEstadoNube('guardando', 'Eliminando registros...');
+          try {
+            const tamLote = 400;
+            for (let i = 0; i < aEliminar.length; i += tamLote) {
+              const chunk = aEliminar.slice(i, i + tamLote);
+              const batch = writeBatch(db);
+              chunk.forEach((m) => {
+                batch.delete(obtenerDocMovimiento(m.id));
+              });
+              await batch.commit();
+            }
+            cancelarEdicion();
+            actualizarEstadoNube('sincronizado', 'Sincronizado en la nube');
+            mostrarToast(
+              alcance === 'todo'
+                ? 'Se eliminó todo el historial de la nube.'
+                : `Se eliminaron ${aEliminar.length} registro(s) de ${nombreMesAnio(mes)}.`,
+              'info'
+            );
+          } catch (err) {
+            console.error('Error borrando registros en Firestore:', err);
+            actualizarEstadoNube('error', 'Error al eliminar');
+            mostrarToast('No se pudieron eliminar los registros de la nube.', 'error');
+          }
         },
         true
       );
     }
 
     /*************************************************************************
-     * 12. MODAL PERSONALIZADO Y NOTIFICACIONES TOAST
+     * 13. MODAL PERSONALIZADO Y NOTIFICACIONES TOAST
      *************************************************************************/
     function abrirModal(titulo, mensaje, textoConfirmar, callback, esPeligro = false) {
       document.getElementById('modalTitulo').textContent = titulo;
@@ -1861,6 +2130,30 @@
         setTimeout(() => el.remove(), 300);
       }, 3600);
     }
+
+    // Exponer funciones al ámbito global para los eventos inline del HTML
+    Object.assign(window, {
+      imprimirReporteMensual,
+      exportarCSVMes,
+      exportarRespaldoJSON,
+      procesarArchivoRespaldo,
+      solicitarCargarEjemplo,
+      cambiarPestana,
+      toggleSubconceptoServicio,
+      sugerirFormaPagoGasto,
+      guardarGasto,
+      guardarIngreso,
+      guardarTraspaso,
+      editarMovimiento,
+      cancelarEdicion,
+      duplicarMovimiento,
+      eliminarMovimiento,
+      renderTodo,
+      renderHistorial,
+      limpiarFiltrosHistorial,
+      solicitarBorrarMesOAll,
+      cerrarModal
+    });
 
     // Arrancar aplicación al cargar el DOM
     window.addEventListener('DOMContentLoaded', inicializarApp);
