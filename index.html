@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Financiero Mensual</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              700: '#1e3a5f',
+              800: '#152c4a',
+              900: '#0f1f36',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Estilos base y reglas específicas para impresión / PDF formal */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 14mm 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      thead {
+        display: table-header-group;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- ===================================================================== -->
+  <!-- INTERFAZ PRINCIPAL (OCULTA EN IMPRESIÓN)                              -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="no-print pb-14">
+
+    <!-- Encabezado corporativo fijo -->
+    <header class="bg-navy-900 text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <!-- Marca y subtítulo -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Control Financiero Mensual</h1>
+              <p class="text-xs text-slate-300">Registro auditable de ingresos, gastos, traspasos y pensión</p>
+            </div>
+          </div>
+
+          <!-- Selector de Mes Activo + Acciones de Exportación y Respaldo -->
+          <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <!-- Selector de mes -->
+            <div class="flex items-center bg-navy-800 border border-white/15 rounded-xl px-3 py-1.5 gap-2">
+              <label for="mesActivo" class="text-xs font-medium text-slate-300 whitespace-nowrap">Mes activo:</label>
+              <input type="month" id="mesActivo" class="bg-transparent text-white text-sm font-semibold focus:outline-none cursor-pointer [color-scheme:dark]" />
+            </div>
+
+            <!-- Botón PDF / Imprimir -->
+            <button type="button" onclick="imprimirReporteMensual()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2.5 rounded-xl transition shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              <span>Reporte PDF / Imprimir</span>
+            </button>
+
+            <!-- Botón CSV -->
+            <button type="button" onclick="exportarCSVMes()" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-semibold px-3 py-2.5 rounded-xl transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>Excel (CSV)</span>
+            </button>
+
+            <!-- Guardar Respaldo JSON -->
+            <button type="button" onclick="exportarRespaldoJSON()" title="Guardar respaldo completo en JSON" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+              <span class="hidden sm:inline">Respaldo JSON</span>
+            </button>
+
+            <!-- Cargar Respaldo JSON -->
+            <button type="button" onclick="document.getElementById('inputRespaldoJSON').click()" title="Restaurar respaldo desde archivo JSON" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span class="hidden sm:inline">Cargar JSON</span>
+            </button>
+            <input type="file" id="inputRespaldoJSON" accept=".json,application/json" class="hidden" onchange="procesarArchivoRespaldo(event)" />
+
+            <!-- Cargar Ejemplo -->
+            <button type="button" onclick="solicitarCargarEjemplo()" title="Cargar datos ilustrativos en el mes activo" class="inline-flex items-center gap-1 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 border border-indigo-400/30 text-xs font-medium px-2.5 py-2.5 rounded-xl transition">
+              <span>Ejemplo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+
+      <!-- Banner discreto si no hay datos en el mes -->
+      <div id="bannerVacio" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-indigo-950">No hay movimientos registrados en <span id="bannerMesTexto"></span>.</p>
+            <p class="text-xs text-indigo-700 mt-0.5">Captura tu nómina, gastos o traspasos abajo, o carga un ejemplo completo (BBVA, Rappi, CFE, SIAPA, Totalplay, Renta y Pensión) para ver cómo cuadran las cuentas.</p>
+          </div>
+        </div>
+        <button type="button" onclick="solicitarCargarEjemplo()" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+          Cargar ejemplo ilustrativo
+        </button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 1. PANEL DE RESUMEN EJECUTIVO DEL MES (4 KPIs)                    -->
+      <!-- ================================================================= -->
+      <section aria-label="Resumen Ejecutivo del Mes">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Resumen Ejecutivo — <span id="tituloMesResumen" class="text-navy-800"></span></h2>
+          <span class="text-xs text-slate-400">Traspasos excluidos del gasto real</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- KPI 1: Ingresos Totales -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Ingresos Totales</span>
+              <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              </span>
+            </div>
+            <p id="kpiIngresos" class="text-2xl font-extrabold text-emerald-700 mt-2 tracking-tight">$0.00</p>
+            <p id="kpiIngresosSub" class="text-xs text-slate-500 mt-1">Nómina y otros ingresos</p>
+          </div>
+
+          <!-- KPI 2: Gastos Reales -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gastos Reales del Mes</span>
+              <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+              </span>
+            </div>
+            <p id="kpiGastos" class="text-2xl font-extrabold text-rose-700 mt-2 tracking-tight">$0.00</p>
+            <p id="kpiGastosSub" class="text-xs text-slate-500 mt-1">Sin doble conteo de traspasos</p>
+          </div>
+
+          <!-- KPI 3: Saldo Disponible / Remanente -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Saldo Disponible</span>
+              <span class="w-8 h-8 rounded-xl bg-navy-50 text-navy-700 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+              </span>
+            </div>
+            <p id="kpiRemanente" class="text-2xl font-extrabold text-navy-900 mt-2 tracking-tight">$0.00</p>
+            <p id="kpiRemanenteSub" class="text-xs text-slate-500 mt-1">Ingresos menos Gastos Reales</p>
+          </div>
+
+          <!-- KPI 4: Total Pensión Alimenticia (Destacado legal) -->
+          <div class="bg-gradient-to-br from-navy-800 to-navy-900 text-white rounded-2xl p-5 shadow-sm border border-navy-700">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-amber-300">Pensión Alimenticia</span>
+              <span class="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </span>
+            </div>
+            <p id="kpiPension" class="text-2xl font-extrabold text-white mt-2 tracking-tight">$0.00</p>
+            <p id="kpiPensionSub" class="text-xs text-slate-300 mt-1">0% de los ingresos del mes</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 2. PANEL DE SALDOS / FLUJO POR CUENTA                             -->
+      <!-- ================================================================= -->
+      <section aria-label="Flujo por Cuenta">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Flujo y Saldo Neto por Cuenta</h2>
+          <p class="text-xs text-slate-400">Entradas (Ingresos + Traspasos recibidos) vs Salidas (Gastos + Traspasos enviados)</p>
+        </div>
+        <div id="gridCuentas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 3. CAPTURA DE MOVIMIENTOS (3 PESTAÑAS) + DESGLOSES VISUALES       -->
+      <!-- ================================================================= -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- COLUMNA IZQUIERDA: FORMULARIO DE CAPTURA -->
+        <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Banner modo edición -->
+          <div id="bannerEdicion" class="hidden bg-amber-50 border-b border-amber-200 px-5 py-2.5 flex items-center justify-between">
+            <span class="text-xs font-semibold text-amber-800">Editando movimiento existente</span>
+            <button type="button" onclick="cancelarEdicion()" class="text-xs font-bold text-amber-900 underline hover:text-amber-700">Cancelar</button>
+          </div>
+
+          <!-- Pestañas -->
+          <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50/80 p-1.5 gap-1">
+            <button type="button" id="tabBtn-gasto" onclick="cambiarPestana('gasto')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              <span>Gasto</span>
+            </button>
+            <button type="button" id="tabBtn-ingreso" onclick="cambiarPestana('ingreso')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>Ingreso</span>
+            </button>
+            <button type="button" id="tabBtn-traspaso" onclick="cambiarPestana('traspaso')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              <span>Traspaso</span>
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- FORMULARIO 1: GASTO -->
+            <form id="formGasto" class="space-y-4" onsubmit="guardarGasto(event)">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="gastoMonto" class="block text-xs font-semibold text-slate-600 mb-1">Monto (MXN) *</label>
+                  <input type="number" id="gastoMonto" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+                </div>
+                <div>
+                  <label for="gastoFecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha *</label>
+                  <input type="date" id="gastoFecha" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="gastoCategoria" class="block text-xs font-semibold text-slate-600 mb-1">Categoría *</label>
+                  <select id="gastoCategoria" required onchange="toggleSubconceptoServicio()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <option value="Servicios">Servicios</option>
+                    <option value="Renta">Renta</option>
+                    <option value="Pensión Alimenticia">Pensión Alimenticia</option>
+                    <option value="Alimentos / Súper">Alimentos / Súper</option>
+                    <option value="Transporte / Gasolina">Transporte / Gasolina</option>
+                    <option value="Salud / Farmacia">Salud / Farmacia</option>
+                    <option value="Educación / Hijos">Educación / Hijos</option>
+                    <option value="Entretenimiento">Entretenimiento</option>
+                    <option value="Otros">Otros</option>
+                  </select>
+                </div>
+
+                <!-- Subconcepto visible solo para Servicios -->
+                <div id="wrapSubconcepto">
+                  <label for="gastoSubconcepto" class="block text-xs font-semibold text-slate-600 mb-1">Servicio específico *</label>
+                  <select id="gastoSubconcepto" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <option value="CFE">CFE (Luz)</option>
+                    <option value="SIAPA">SIAPA (Agua)</option>
+                    <option value="Totalplay">Totalplay (Internet/TV)</option>
+                    <option value="Otro servicio">Otro servicio</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="gastoCuentaOrigen" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta de Origen *</label>
+                  <select id="gastoCuentaOrigen" required onchange="sugerirFormaPagoGasto()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
+                </div>
+                <div>
+                  <label for="gastoFormaPago" class="block text-xs font-semibold text-slate-600 mb-1">Forma de Pago *</label>
+                  <select id="gastoFormaPago" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <option value="Transferencia SPEI">Transferencia SPEI</option>
+                    <option value="Tarjeta de Débito">Tarjeta de Débito</option>
+                    <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Domiciliación">Domiciliación</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="gastoDescripcion" class="block text-xs font-semibold text-slate-600 mb-1">Descripción *</label>
+                <input type="text" id="gastoDescripcion" required placeholder="Ej. Súper semanal, Recibo bimestral CFE, Renta mes..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              </div>
+
+              <div>
+                <label for="gastoReferencia" class="block text-xs font-semibold text-slate-600 mb-1">Folio / Referencia <span class="font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" id="gastoReferencia" placeholder="Ej. SPEI 884512, Recibo #2026-11, Clave rastreo..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              </div>
+
+              <button type="submit" id="btnSubmitGasto" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-3 px-4 rounded-xl text-sm transition shadow-sm">
+                Registrar Gasto
+              </button>
+            </form>
+
+            <!-- FORMULARIO 2: INGRESO (NÓMINA) -->
+            <form id="formIngreso" class="space-y-4 hidden" onsubmit="guardarIngreso(event)">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="ingresoMonto" class="block text-xs font-semibold text-slate-600 mb-1">Monto (MXN) *</label>
+                  <input type="number" id="ingresoMonto" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label for="ingresoFecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha *</label>
+                  <input type="date" id="ingresoFecha" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="ingresoConcepto" class="block text-xs font-semibold text-slate-600 mb-1">Concepto *</label>
+                  <select id="ingresoConcepto" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="Nómina Quincenal">Nómina Quincenal</option>
+                    <option value="Nómina Mensual">Nómina Mensual</option>
+                    <option value="Bono / Aguinaldo">Bono / Aguinaldo</option>
+                    <option value="Otro Ingreso">Otro Ingreso</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="ingresoCuentaDestino" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta Destino *</label>
+                  <select id="ingresoCuentaDestino" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+              </div>
+
+              <div>
+                <label for="ingresoDescripcion" class="block text-xs font-semibold text-slate-600 mb-1">Descripción *</label>
+                <input type="text" id="ingresoDescripcion" required placeholder="Ej. Pago 1ra quincena, Depósito de nómina..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <div>
+                <label for="ingresoReferencia" class="block text-xs font-semibold text-slate-600 mb-1">Folio / Referencia <span class="font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" id="ingresoReferencia" placeholder="Ej. Recibo CFDI nómina, SPEI..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <button type="submit" id="btnSubmitIngreso" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl text-sm transition shadow-sm">
+                Registrar Ingreso
+              </button>
+            </form>
+
+            <!-- FORMULARIO 3: TRASPASO / PAGO TARJETA -->
+            <form id="formTraspaso" class="space-y-4 hidden" onsubmit="guardarTraspaso(event)">
+              <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-900 leading-relaxed">
+                <strong>¿Cómo funciona?</strong> Mueve dinero entre tus cuentas (ej. mandar <strong>$1,000</strong> de <strong>Nómina BBVA</strong> a <strong>Rappi Crédito</strong>) sin duplicar el gasto. El gasto real se registra al pagar el súper o servicio desde Rappi.
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="traspasoMonto" class="block text-xs font-semibold text-slate-600 mb-1">Monto (MXN) *</label>
+                  <input type="number" id="traspasoMonto" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="traspasoFecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha *</label>
+                  <input type="date" id="traspasoFecha" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="traspasoCuentaOrigen" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta de Origen *</label>
+                  <select id="traspasoCuentaOrigen" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                </div>
+                <div>
+                  <label for="traspasoCuentaDestino" class="block text-xs font-semibold text-slate-600 mb-1">Cuenta de Destino *</label>
+                  <select id="traspasoCuentaDestino" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                </div>
+              </div>
+
+              <div>
+                <label for="traspasoFormaPago" class="block text-xs font-semibold text-slate-600 mb-1">Forma de Pago *</label>
+                <select id="traspasoFormaPago" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Transferencia SPEI">Transferencia SPEI</option>
+                  <option value="Pago en app">Pago en app</option>
+                  <option value="Efectivo">Efectivo</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="traspasoDescripcion" class="block text-xs font-semibold text-slate-600 mb-1">Descripción *</label>
+                <input type="text" id="traspasoDescripcion" required placeholder="Ej. Fondeo / Pago a tarjeta Rappi desde BBVA" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+
+              <div>
+                <label for="traspasoReferencia" class="block text-xs font-semibold text-slate-600 mb-1">Folio / Referencia <span class="font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" id="traspasoReferencia" placeholder="Ej. SPEI 992104..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+
+              <button type="submit" id="btnSubmitTraspaso" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl text-sm transition shadow-sm">
+                Registrar Traspaso
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: DESGLOSES VISUALES DEL MES -->
+        <section class="lg:col-span-7 space-y-6">
+          <!-- Desglose por Categoría (incluyendo desglose de Servicios) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Desglose de Gastos Reales por Categoría</h2>
+                <p class="text-xs text-slate-500">Incluye detalle de servicios básicos (CFE, SIAPA, Totalplay)</p>
+              </div>
+              <span id="badgeTotalGastosDesglose" class="text-sm font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-full">$0.00</span>
+            </div>
+            <div id="desgloseCategorias" class="space-y-3">
+              <!-- Renderizado dinámico -->
+            </div>
+          </div>
+
+          <!-- Desglose por Cuenta de Origen y Forma de Pago -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-3">Gastos por Cuenta de Origen</h3>
+              <ul id="desgloseCuentasGasto" class="divide-y divide-slate-100 text-sm"></ul>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-3">Gastos por Forma de Pago</h3>
+              <ul id="desgloseFormasPago" class="divide-y divide-slate-100 text-sm"></ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 4. HISTORIAL DE MOVIMIENTOS Y FILTROS                             -->
+      <!-- ================================================================= -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800">Historial de Movimientos</h2>
+              <p id="contadorHistorial" class="text-xs text-slate-500">Mostrando 0 movimientos</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <!-- Opción para ver Todos los meses en el historial -->
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-2 rounded-xl cursor-pointer select-none">
+                <input type="checkbox" id="chkTodosMeses" onchange="renderTodo()" class="rounded border-slate-300 text-navy-700 focus:ring-navy-700" />
+                <span>Ver todos los meses</span>
+              </label>
+              <button type="button" onclick="limpiarFiltrosHistorial()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
+                Limpiar filtros
+              </button>
+              <button type="button" onclick="solicitarBorrarMesOAll()" class="text-xs font-semibold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-xl transition">
+                Borrar datos
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra de Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <select id="filtroTipo" onchange="renderHistorial()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-700">
+              <option value="">Todos los tipos</option>
+              <option value="ingreso">Solo Ingresos</option>
+              <option value="gasto">Solo Gastos</option>
+              <option value="traspaso">Solo Traspasos</option>
+            </select>
+
+            <select id="filtroCategoria" onchange="renderHistorial()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-700">
+              <option value="">Todas las categorías</option>
+              <option value="Servicios">Servicios (Todos)</option>
+              <option value="CFE">↳ Servicio: CFE</option>
+              <option value="SIAPA">↳ Servicio: SIAPA</option>
+              <option value="Totalplay">↳ Servicio: Totalplay</option>
+              <option value="Renta">Renta</option>
+              <option value="Pensión Alimenticia">Pensión Alimenticia</option>
+              <option value="Alimentos / Súper">Alimentos / Súper</option>
+              <option value="Transporte / Gasolina">Transporte / Gasolina</option>
+              <option value="Salud / Farmacia">Salud / Farmacia</option>
+              <option value="Educación / Hijos">Educación / Hijos</option>
+              <option value="Entretenimiento">Entretenimiento</option>
+              <option value="Otros">Otros</option>
+              <option value="Nómina Quincenal">Ingreso: Nómina Quincenal</option>
+              <option value="Nómina Mensual">Ingreso: Nómina Mensual</option>
+              <option value="Bono / Aguinaldo">Ingreso: Bono / Aguinaldo</option>
+              <option value="Otro Ingreso">Ingreso: Otro Ingreso</option>
+              <option value="Traspaso entre cuentas">Traspaso entre cuentas</option>
+            </select>
+
+            <select id="filtroCuenta" onchange="renderHistorial()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-700">
+              <option value="">Todas las cuentas</option>
+            </select>
+
+            <select id="filtroFormaPago" onchange="renderHistorial()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-700">
+              <option value="">Todas las formas de pago</option>
+              <option value="Transferencia SPEI">Transferencia SPEI</option>
+              <option value="Tarjeta de Débito">Tarjeta de Débito</option>
+              <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Domiciliación">Domiciliación</option>
+              <option value="Pago en app">Pago en app</option>
+              <option value="Depósito / Nómina">Depósito / Nómina</option>
+            </select>
+
+            <div class="relative">
+              <input type="text" id="filtroTexto" oninput="renderHistorial()" placeholder="Buscar descripción o folio..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy-700" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla responsiva -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Fecha</th>
+                <th class="py-3 px-3">Tipo</th>
+                <th class="py-3 px-3">Categoría / Concepto</th>
+                <th class="py-3 px-3">Descripción y Referencia</th>
+                <th class="py-3 px-3">Cuenta (Origen → Destino)</th>
+                <th class="py-3 px-3">Forma de Pago</th>
+                <th class="py-3 px-4 text-right">Monto</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaHistorial" class="divide-y divide-slate-100 text-sm">
+              <!-- Renderizado dinámico -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VISTA DE IMPRESIÓN / REPORTE PDF FORMAL (SOLO VISIBLE AL IMPRIMIR)    -->
+  <!-- ===================================================================== -->
+  <div id="printReport" class="print-only hidden bg-white text-slate-900 text-xs leading-normal">
+    <!-- Contenido generado dinámicamente antes de imprimir -->
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO (SIN ALERT / CONFIRM NATIVOS)     -->
+  <!-- ===================================================================== -->
+  <div id="modalConfirm" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <h3 id="modalTitulo" class="text-base font-bold text-slate-900">Confirmar acción</h3>
+      <p id="modalMensaje" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div id="modalExtraOpciones" class="hidden space-y-2 pt-1"></div>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button type="button" onclick="cerrarModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+        <button type="button" id="modalBtnConfirmar" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-navy-800 hover:bg-navy-900 transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENEDOR DE NOTIFICACIONES TOAST                                    -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE LA APLICACIÓN (JAVASCRIPT PURO)                             -->
+  <!-- ===================================================================== -->
+  <script>
+    /*************************************************************************
+     * 1. CONFIGURACIÓN Y CONSTANTES DEL SISTEMA
+     *************************************************************************/
+    const STORAGE_KEY = 'control_financiero_mensual_v2';
+
+    const CUENTAS = [
+      { nombre: 'Nómina BBVA', tipo: 'Débito / Nómina', color: 'border-l-blue-700' },
+      { nombre: 'Klar Débito', tipo: 'Débito', color: 'border-l-teal-600' },
+      { nombre: 'Klar Crédito', tipo: 'Crédito', color: 'border-l-cyan-600' },
+      { nombre: 'Rappi Crédito', tipo: 'Crédito', color: 'border-l-orange-500' },
+      { nombre: 'Ualá Débito', tipo: 'Débito', color: 'border-l-rose-500' },
+      { nombre: 'Ualá Crédito', tipo: 'Crédito', color: 'border-l-indigo-600' },
+      { nombre: 'Efectivo', tipo: 'Efectivo', color: 'border-l-emerald-600' }
+    ];
+
+    const CATEGORIAS_GASTO = [
+      'Servicios',
+      'Renta',
+      'Pensión Alimenticia',
+      'Alimentos / Súper',
+      'Transporte / Gasolina',
+      'Salud / Farmacia',
+      'Educación / Hijos',
+      'Entretenimiento',
+      'Otros'
+    ];
+
+    const SUBCONCEPTOS_SERVICIOS = ['CFE', 'SIAPA', 'Totalplay', 'Otro servicio'];
+
+    const FORMAS_PAGO = [
+      'Transferencia SPEI',
+      'Tarjeta de Débito',
+      'Tarjeta de Crédito',
+      'Efectivo',
+      'Domiciliación'
+    ];
+
+    const MESES_ES = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+
+    /*************************************************************************
+     * 2. ESTADO GLOBAL DE LA APLICACIÓN
+     *************************************************************************/
+    let movimientos = [];
+    let pestanaActiva = 'gasto';
+    let idEnEdicion = null;
+    let accionModalConfirmar = null;
+
+    /*************************************************************************
+     * 3. INICIALIZACIÓN Y PERSISTENCIA (LOCALSTORAGE)
+     *************************************************************************/
+    function inicializarApp() {
+      try {
+        const guardado = localStorage.getItem(STORAGE_KEY);
+        if (guardado) {
+          const parsed = JSON.parse(guardado);
+          if (Array.isArray(parsed)) {
+            movimientos = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error leyendo localStorage:', err);
+        mostrarToast('No se pudieron leer los datos guardados localmente.', 'error');
+      }
+
+      // Poblar selectores de cuentas
+      poblarSelectoresCuentas();
+
+      // Inicializar fecha actual y mes activo
+      const hoy = new Date();
+      const yyyy = hoy.getFullYear();
+      const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+      const dd = String(hoy.getDate()).padStart(2, '0');
+      const fechaHoy = `${yyyy}-${mm}-${dd}`;
+      const mesHoy = `${yyyy}-${mm}`;
+
+      const inputMes = document.getElementById('mesActivo');
+      inputMes.value = mesHoy;
+      inputMes.addEventListener('change', () => {
+        sincronizarFechasFormularioConMes();
+        renderTodo();
+      });
+
+      document.getElementById('gastoFecha').value = fechaHoy;
+      document.getElementById('ingresoFecha').value = fechaHoy;
+      document.getElementById('traspasoFecha').value = fechaHoy;
+
+      // Valores por defecto inteligentes
+      document.getElementById('ingresoCuentaDestino').value = 'Nómina BBVA';
+      document.getElementById('traspasoCuentaOrigen').value = 'Nómina BBVA';
+      document.getElementById('traspasoCuentaDestino').value = 'Rappi Crédito';
+      document.getElementById('gastoCuentaOrigen').value = 'Nómina BBVA';
+      sugerirFormaPagoGasto();
+
+      cambiarPestana('gasto');
+      toggleSubconceptoServicio();
+      renderTodo();
+    }
+
+    function guardarStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(movimientos));
+      } catch (err) {
+        console.error('Error guardando en localStorage:', err);
+        mostrarToast('Error al guardar en memoria del navegador.', 'error');
+      }
+    }
+
+    function poblarSelectoresCuentas() {
+      const opcionesHTML = CUENTAS.map(c => `<option value="${c.nombre}">${c.nombre}</option>`).join('');
+      document.getElementById('gastoCuentaOrigen').innerHTML = opcionesHTML;
+      document.getElementById('ingresoCuentaDestino').innerHTML = opcionesHTML;
+      document.getElementById('traspasoCuentaOrigen').innerHTML = opcionesHTML;
+      document.getElementById('traspasoCuentaDestino').innerHTML = opcionesHTML;
+      document.getElementById('filtroCuenta').innerHTML = '<option value="">Todas las cuentas</option>' + opcionesHTML;
+    }
+
+    function sincronizarFechasFormularioConMes() {
+      const mes = document.getElementById('mesActivo').value;
+      if (!mes) return;
+      const hoy = new Date();
+      const mesActual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+      const fechaDefault = mes === mesActual
+        ? `${mes}-${String(hoy.getDate()).padStart(2, '0')}`
+        : `${mes}-01`;
+
+      if (!idEnEdicion) {
+        document.getElementById('gastoFecha').value = fechaDefault;
+        document.getElementById('ingresoFecha').value = fechaDefault;
+        document.getElementById('traspasoFecha').value = fechaDefault;
+      }
+    }
+
+    /*************************************************************************
+     * 4. UTILIDADES DE FORMATO Y FECHAS
+     *************************************************************************/
+    function formatoMoneda(valor) {
+      const num = Number(valor) || 0;
+      return num.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+    }
+
+    function nombreMesAnio(yyyyMm) {
+      if (!yyyyMm || !yyyyMm.includes('-')) return 'Todos los meses';
+      const [anio, mes] = yyyyMm.split('-');
+      const idx = parseInt(mes, 10) - 1;
+      return `${MESES_ES[idx] || mes} ${anio}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function generarId() {
+      return 'mov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    /*************************************************************************
+     * 5. CONTROL DE PESTAÑAS Y FORMULARIOS
+     *************************************************************************/
+    function cambiarPestana(tipo) {
+      pestanaActiva = tipo;
+      const tipos = ['gasto', 'ingreso', 'traspaso'];
+
+      tipos.forEach(t => {
+        const btn = document.getElementById(`tabBtn-${t}`);
+        const form = document.getElementById(`form${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (t === tipo) {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-navy-900 shadow-sm border border-slate-200 transition flex items-center justify-center gap-1.5';
+          form.classList.remove('hidden');
+        } else {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5';
+          form.classList.add('hidden');
+        }
+      });
+    }
+
+    function toggleSubconceptoServicio() {
+      const cat = document.getElementById('gastoCategoria').value;
+      const wrap = document.getElementById('wrapSubconcepto');
+      if (cat === 'Servicios') {
+        wrap.classList.remove('hidden');
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function sugerirFormaPagoGasto() {
+      if (idEnEdicion) return;
+      const cuenta = document.getElementById('gastoCuentaOrigen').value;
+      const selPago = document.getElementById('gastoFormaPago');
+      if (cuenta.includes('Crédito')) {
+        selPago.value = 'Tarjeta de Crédito';
+      } else if (cuenta.includes('Débito')) {
+        selPago.value = 'Tarjeta de Débito';
+      } else if (cuenta === 'Efectivo') {
+        selPago.value = 'Efectivo';
+      } else {
+        selPago.value = 'Transferencia SPEI';
+      }
+    }
+
+    /*************************************************************************
+     * 6. ALTA, EDICIÓN, DUPLICACIÓN Y ELIMINACIÓN DE MOVIMIENTOS
+     *************************************************************************/
+    function guardarGasto(e) {
+      e.preventDefault();
+      const monto = parseFloat(document.getElementById('gastoMonto').value);
+      const fecha = document.getElementById('gastoFecha').value;
+      const categoria = document.getElementById('gastoCategoria').value;
+      const subconcepto = categoria === 'Servicios' ? document.getElementById('gastoSubconcepto').value : '';
+      const cuentaOrigen = document.getElementById('gastoCuentaOrigen').value;
+      const formaPago = document.getElementById('gastoFormaPago').value;
+      const descripcion = document.getElementById('gastoDescripcion').value.trim();
+      const referencia = document.getElementById('gastoReferencia').value.trim();
+
+      if (isNaN(monto) || monto <= 0) {
+        mostrarToast('Ingresa un monto válido mayor a cero.', 'error');
+        return;
+      }
+
+      const registro = {
+        id: idEnEdicion || generarId(),
+        tipo: 'gasto',
+        fecha,
+        monto,
+        categoria,
+        subconcepto,
+        cuentaOrigen,
+        cuentaDestino: '',
+        formaPago,
+        descripcion,
+        referencia
+      };
+
+      persistirRegistro(registro, 'Gasto');
+      document.getElementById('gastoMonto').value = '';
+      document.getElementById('gastoDescripcion').value = '';
+      document.getElementById('gastoReferencia').value = '';
+    }
+
+    function guardarIngreso(e) {
+      e.preventDefault();
+      const monto = parseFloat(document.getElementById('ingresoMonto').value);
+      const fecha = document.getElementById('ingresoFecha').value;
+      const concepto = document.getElementById('ingresoConcepto').value;
+      const cuentaDestino = document.getElementById('ingresoCuentaDestino').value;
+      const descripcion = document.getElementById('ingresoDescripcion').value.trim();
+      const referencia = document.getElementById('ingresoReferencia').value.trim();
+
+      if (isNaN(monto) || monto <= 0) {
+        mostrarToast('Ingresa un monto válido mayor a cero.', 'error');
+        return;
+      }
+
+      const registro = {
+        id: idEnEdicion || generarId(),
+        tipo: 'ingreso',
+        fecha,
+        monto,
+        categoria: concepto,
+        subconcepto: '',
+        cuentaOrigen: '',
+        cuentaDestino,
+        formaPago: 'Depósito / Nómina',
+        descripcion,
+        referencia
+      };
+
+      persistirRegistro(registro, 'Ingreso');
+      document.getElementById('ingresoMonto').value = '';
+      document.getElementById('ingresoDescripcion').value = '';
+      document.getElementById('ingresoReferencia').value = '';
+    }
+
+    function guardarTraspaso(e) {
+      e.preventDefault();
+      const monto = parseFloat(document.getElementById('traspasoMonto').value);
+      const fecha = document.getElementById('traspasoFecha').value;
+      const cuentaOrigen = document.getElementById('traspasoCuentaOrigen').value;
+      const cuentaDestino = document.getElementById('traspasoCuentaDestino').value;
+      const formaPago = document.getElementById('traspasoFormaPago').value;
+      const descripcion = document.getElementById('traspasoDescripcion').value.trim();
+      const referencia = document.getElementById('traspasoReferencia').value.trim();
+
+      if (isNaN(monto) || monto <= 0) {
+        mostrarToast('Ingresa un monto válido mayor a cero.', 'error');
+        return;
+      }
+      if (cuentaOrigen === cuentaDestino) {
+        mostrarToast('La cuenta de origen y la de destino no pueden ser iguales.', 'error');
+        return;
+      }
+
+      const registro = {
+        id: idEnEdicion || generarId(),
+        tipo: 'traspaso',
+        fecha,
+        monto,
+        categoria: 'Traspaso entre cuentas',
+        subconcepto: '',
+        cuentaOrigen,
+        cuentaDestino,
+        formaPago,
+        descripcion,
+        referencia
+      };
+
+      persistirRegistro(registro, 'Traspaso');
+      document.getElementById('traspasoMonto').value = '';
+      document.getElementById('traspasoDescripcion').value = '';
+      document.getElementById('traspasoReferencia').value = '';
+    }
+
+    function persistirRegistro(registro, etiqueta) {
+      const fueEdicion = Boolean(idEnEdicion);
+      if (fueEdicion) {
+        const idx = movimientos.findIndex(m => m.id === idEnEdicion);
+        if (idx !== -1) movimientos[idx] = registro;
+        cancelarEdicion();
+        mostrarToast(`${etiqueta} actualizado correctamente.`, 'success');
+      } else {
+        movimientos.unshift(registro);
+        mostrarToast(`${etiqueta} registrado en ${nombreMesAnio(registro.fecha.slice(0, 7))}.`, 'success');
+      }
+
+      // Si el movimiento pertenece a otro mes, cambiar automáticamente al mes del movimiento para que el usuario lo vea
+      const mesMov = registro.fecha.slice(0, 7);
+      const mesActualSel = document.getElementById('mesActivo').value;
+      if (mesMov && mesMov !== mesActualSel) {
+        document.getElementById('mesActivo').value = mesMov;
+      }
+
+      guardarStorage();
+      renderTodo();
+    }
+
+    function editarMovimiento(id) {
+      const mov = movimientos.find(m => m.id === id);
+      if (!mov) return;
+
+      idEnEdicion = mov.id;
+      document.getElementById('bannerEdicion').classList.remove('hidden');
+      cambiarPestana(mov.tipo);
+
+      if (mov.tipo === 'gasto') {
+        document.getElementById('gastoMonto').value = mov.monto;
+        document.getElementById('gastoFecha').value = mov.fecha;
+        document.getElementById('gastoCategoria').value = mov.categoria;
+        toggleSubconceptoServicio();
+        if (mov.categoria === 'Servicios' && mov.subconcepto) {
+          document.getElementById('gastoSubconcepto').value = mov.subconcepto;
+        }
+        document.getElementById('gastoCuentaOrigen').value = mov.cuentaOrigen;
+        document.getElementById('gastoFormaPago').value = mov.formaPago;
+        document.getElementById('gastoDescripcion').value = mov.descripcion;
+        document.getElementById('gastoReferencia').value = mov.referencia || '';
+        document.getElementById('btnSubmitGasto').textContent = 'Guardar Cambios del Gasto';
+      } else if (mov.tipo === 'ingreso') {
+        document.getElementById('ingresoMonto').value = mov.monto;
+        document.getElementById('ingresoFecha').value = mov.fecha;
+        document.getElementById('ingresoConcepto').value = mov.categoria;
+        document.getElementById('ingresoCuentaDestino').value = mov.cuentaDestino;
+        document.getElementById('ingresoDescripcion').value = mov.descripcion;
+        document.getElementById('ingresoReferencia').value = mov.referencia || '';
+        document.getElementById('btnSubmitIngreso').textContent = 'Guardar Cambios del Ingreso';
+      } else if (mov.tipo === 'traspaso') {
+        document.getElementById('traspasoMonto').value = mov.monto;
+        document.getElementById('traspasoFecha').value = mov.fecha;
+        document.getElementById('traspasoCuentaOrigen').value = mov.cuentaOrigen;
+        document.getElementById('traspasoCuentaDestino').value = mov.cuentaDestino;
+        document.getElementById('traspasoFormaPago').value = mov.formaPago;
+        document.getElementById('traspasoDescripcion').value = mov.descripcion;
+        document.getElementById('traspasoReferencia').value = mov.referencia || '';
+        document.getElementById('btnSubmitTraspaso').textContent = 'Guardar Cambios del Traspaso';
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelarEdicion() {
+      idEnEdicion = null;
+      document.getElementById('bannerEdicion').classList.add('hidden');
+      document.getElementById('btnSubmitGasto').textContent = 'Registrar Gasto';
+      document.getElementById('btnSubmitIngreso').textContent = 'Registrar Ingreso';
+      document.getElementById('btnSubmitTraspaso').textContent = 'Registrar Traspaso';
+      sincronizarFechasFormularioConMes();
+    }
+
+    function duplicarMovimiento(id) {
+      const mov = movimientos.find(m => m.id === id);
+      if (!mov) return;
+      const copia = { ...mov, id: generarId() };
+      movimientos.unshift(copia);
+      guardarStorage();
+      renderTodo();
+      mostrarToast('Movimiento duplicado.', 'info');
+    }
+
+    function eliminarMovimiento(id) {
+      if (idEnEdicion === id) cancelarEdicion();
+      movimientos = movimientos.filter(m => m.id !== id);
+      guardarStorage();
+      renderTodo();
+      mostrarToast('Movimiento eliminado.', 'info');
+    }
+
+    /*************************************************************************
+     * 7. CÁLCULOS FINANCIEROS DEL MES ACTIVO
+     *************************************************************************/
+    function obtenerMovimientosDelMes(mes) {
+      if (!mes) return [...movimientos];
+      return movimientos
+        .filter(m => m.fecha && m.fecha.startsWith(mes))
+        .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    }
+
+    function calcularResumenFinanciero(listaMovs) {
+      const ingresos = listaMovs.filter(m => m.tipo === 'ingreso');
+      const gastos = listaMovs.filter(m => m.tipo === 'gasto');
+      const traspasos = listaMovs.filter(m => m.tipo === 'traspaso');
+
+      const totalIngresos = ingresos.reduce((acc, m) => acc + m.monto, 0);
+      const totalGastos = gastos.reduce((acc, m) => acc + m.monto, 0);
+      const totalTraspasos = traspasos.reduce((acc, m) => acc + m.monto, 0);
+      const remanente = totalIngresos - totalGastos;
+      const totalPension = gastos
+        .filter(m => m.categoria === 'Pensión Alimenticia')
+        .reduce((acc, m) => acc + m.monto, 0);
+
+      // Flujo por cada cuenta
+      const porCuenta = CUENTAS.map(c => {
+        const entradas = listaMovs
+          .filter(m => (m.tipo === 'ingreso' || m.tipo === 'traspaso') && m.cuentaDestino === c.nombre)
+          .reduce((acc, m) => acc + m.monto, 0);
+        const salidas = listaMovs
+          .filter(m => (m.tipo === 'gasto' || m.tipo === 'traspaso') && m.cuentaOrigen === c.nombre)
+          .reduce((acc, m) => acc + m.monto, 0);
+        const gastosDirectos = gastos
+          .filter(m => m.cuentaOrigen === c.nombre)
+          .reduce((acc, m) => acc + m.monto, 0);
+
+        return {
+          ...c,
+          entradas,
+          salidas,
+          neto: entradas - salidas,
+          gastosDirectos
+        };
+      });
+
+      // Desglose por categoría de gasto
+      const porCategoria = CATEGORIAS_GASTO.map(cat => {
+        const monto = gastos.filter(g => g.categoria === cat).reduce((a, b) => a + b.monto, 0);
+        const porcentaje = totalGastos > 0 ? (monto / totalGastos) * 100 : 0;
+        let subitems = [];
+        if (cat === 'Servicios') {
+          subitems = SUBCONCEPTOS_SERVICIOS.map(sub => ({
+            nombre: sub,
+            monto: gastos.filter(g => g.categoria === 'Servicios' && g.subconcepto === sub).reduce((a, b) => a + b.monto, 0)
+          }));
+        }
+        return { nombre: cat, monto, porcentaje, subitems };
+      });
+
+      // Desglose por forma de pago (solo gastos reales)
+      const porFormaPago = FORMAS_PAGO.map(fp => ({
+        nombre: fp,
+        monto: gastos.filter(g => g.formaPago === fp).reduce((a, b) => a + b.monto, 0)
+      }));
+
+      return {
+        ingresos,
+        gastos,
+        traspasos,
+        totalIngresos,
+        totalGastos,
+        totalTraspasos,
+        remanente,
+        totalPension,
+        porCuenta,
+        porCategoria,
+        porFormaPago
+      };
+    }
+
+    /*************************************************************************
+     * 8. RENDERIZADO DE LA INTERFAZ
+     *************************************************************************/
+    function renderTodo() {
+      const mesActivo = document.getElementById('mesActivo').value;
+      const labelMes = nombreMesAnio(mesActivo);
+      const movsMes = obtenerMovimientosDelMes(mesActivo);
+      const resumen = calcularResumenFinanciero(movsMes);
+
+      // Banner vacío
+      const bannerVacio = document.getElementById('bannerVacio');
+      if (movsMes.length === 0) {
+        document.getElementById('bannerMesTexto').textContent = labelMes;
+        bannerVacio.classList.remove('hidden');
+      } else {
+        bannerVacio.classList.add('hidden');
+      }
+
+      // Título mes
+      document.getElementById('tituloMesResumen').textContent = labelMes;
+
+      // KPIs
+      document.getElementById('kpiIngresos').textContent = formatoMoneda(resumen.totalIngresos);
+      document.getElementById('kpiIngresosSub').textContent = `${resumen.ingresos.length} depósito(s) registrado(s)`;
+
+      document.getElementById('kpiGastos').textContent = formatoMoneda(resumen.totalGastos);
+      document.getElementById('kpiGastosSub').textContent = `${resumen.gastos.length} gasto(s) • ${resumen.traspasos.length} traspaso(s)`;
+
+      const elRem = document.getElementById('kpiRemanente');
+      elRem.textContent = formatoMoneda(resumen.remanente);
+      elRem.className = `text-2xl font-extrabold mt-2 tracking-tight ${resumen.remanente < 0 ? 'text-rose-700' : 'text-navy-900'}`;
+      const pctAhorro = resumen.totalIngresos > 0 ? ((resumen.remanente / resumen.totalIngresos) * 100).toFixed(1) : '0.0';
+      document.getElementById('kpiRemanenteSub').textContent = resumen.totalIngresos > 0
+        ? `${pctAhorro}% remanente respecto a ingresos`
+        : 'Ingresos menos Gastos Reales';
+
+      document.getElementById('kpiPension').textContent = formatoMoneda(resumen.totalPension);
+      const pctPension = resumen.totalIngresos > 0 ? ((resumen.totalPension / resumen.totalIngresos) * 100).toFixed(1) : '0.0';
+      document.getElementById('kpiPensionSub').textContent = `${pctPension}% de los ingresos del mes`;
+
+      // Renderizar tarjetas de cuentas
+      renderPanelCuentas(resumen.porCuenta);
+
+      // Renderizar desgloses visuales
+      renderDesgloses(resumen);
+
+      // Renderizar tabla de historial
+      renderHistorial();
+    }
+
+    function renderPanelCuentas(porCuenta) {
+      const grid = document.getElementById('gridCuentas');
+      grid.innerHTML = porCuenta.map(c => {
+        const netoColor = c.neto > 0 ? 'text-emerald-700' : (c.neto < 0 ? 'text-rose-700' : 'text-slate-700');
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 border-l-4 ${c.color} shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <h3 class="text-xs font-bold text-slate-800 truncate" title="${c.nombre}">${c.nombre}</h3>
+              </div>
+              <p class="text-[10px] text-slate-400 font-medium">${c.tipo}</p>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-slate-100 space-y-1 text-[11px]">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Entradas:</span>
+                <span class="font-semibold text-emerald-700">${formatoMoneda(c.entradas)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Salidas:</span>
+                <span class="font-semibold text-rose-700">${formatoMoneda(c.salidas)}</span>
+              </div>
+              <div class="flex justify-between pt-1 border-t border-slate-100">
+                <span class="font-semibold text-slate-600">Neto:</span>
+                <span class="font-extrabold ${netoColor}">${formatoMoneda(c.neto)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDesgloses(resumen) {
+      document.getElementById('badgeTotalGastosDesglose').textContent = formatoMoneda(resumen.totalGastos);
+
+      // Categorías con barras y subconceptos de Servicios
+      const contCat = document.getElementById('desgloseCategorias');
+      contCat.innerHTML = resumen.porCategoria.map(cat => {
+        const isPension = cat.nombre === 'Pensión Alimenticia';
+        const barColor = isPension ? 'bg-amber-500' : (cat.nombre === 'Servicios' ? 'bg-blue-600' : 'bg-navy-700');
+
+        let subHTML = '';
+        if (cat.nombre === 'Servicios') {
+          subHTML = `
+            <div class="mt-2 ml-3 pl-3 border-l-2 border-blue-100 grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${cat.subitems.map(s => `
+                <div class="bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                  <div class="text-[10px] font-semibold text-slate-500">${s.nombre}</div>
+                  <div class="text-xs font-bold text-slate-800">${formatoMoneda(s.monto)}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs sm:text-sm mb-1">
+              <span class="font-semibold ${isPension ? 'text-navy-900' : 'text-slate-700'}">
+                ${cat.nombre}
+                ${isPension ? '<span class="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md font-bold">Legal</span>' : ''}
+              </span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400">${cat.porcentaje.toFixed(1)}%</span>
+                <span class="font-bold text-slate-900 w-24 text-right">${formatoMoneda(cat.monto)}</span>
+              </div>
+            </div>
+            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all duration-300" style="width: ${Math.min(cat.porcentaje, 100)}%"></div>
+            </div>
+            ${subHTML}
+          </div>
+        `;
+      }).join('');
+
+      // Gastos por cuenta de origen
+      const ulCuentas = document.getElementById('desgloseCuentasGasto');
+      ulCuentas.innerHTML = resumen.porCuenta.map(c => `
+        <li class="py-2 flex items-center justify-between">
+          <span class="text-slate-600 text-xs sm:text-sm">${c.nombre}</span>
+          <span class="font-bold text-slate-800 text-xs sm:text-sm">${formatoMoneda(c.gastosDirectos)}</span>
+        </li>
+      `).join('');
+
+      // Gastos por forma de pago
+      const ulPago = document.getElementById('desgloseFormasPago');
+      ulPago.innerHTML = resumen.porFormaPago.map(fp => `
+        <li class="py-2 flex items-center justify-between">
+          <span class="text-slate-600 text-xs sm:text-sm">${fp.nombre}</span>
+          <span class="font-bold text-slate-800 text-xs sm:text-sm">${formatoMoneda(fp.monto)}</span>
+        </li>
+      `).join('');
+    }
+
+    function obtenerMovimientosFiltradosHistorial() {
+      const verTodos = document.getElementById('chkTodosMeses').checked;
+      const mesActivo = document.getElementById('mesActivo').value;
+      const tipo = document.getElementById('filtroTipo').value;
+      const cat = document.getElementById('filtroCategoria').value;
+      const cuenta = document.getElementById('filtroCuenta').value;
+      const pago = document.getElementById('filtroFormaPago').value;
+      const texto = document.getElementById('filtroTexto').value.trim().toLowerCase();
+
+      return movimientos.filter(m => {
+        const okMes = verTodos || !mesActivo || (m.fecha && m.fecha.startsWith(mesActivo));
+        const okTipo = !tipo || m.tipo === tipo;
+        const okCat = !cat || m.categoria === cat || m.subconcepto === cat;
+        const okCuenta = !cuenta || m.cuentaOrigen === cuenta || m.cuentaDestino === cuenta;
+        const okPago = !pago || m.formaPago === pago;
+        const okTexto = !texto ||
+          (m.descripcion && m.descripcion.toLowerCase().includes(texto)) ||
+          (m.referencia && m.referencia.toLowerCase().includes(texto)) ||
+          (m.categoria && m.categoria.toLowerCase().includes(texto)) ||
+          (m.subconcepto && m.subconcepto.toLowerCase().includes(texto));
+
+        return okMes && okTipo && okCat && okCuenta && okPago && okTexto;
+      }).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    }
+
+    function renderHistorial() {
+      const lista = obtenerMovimientosFiltradosHistorial();
+      const verTodos = document.getElementById('chkTodosMeses').checked;
+      const mesActivo = document.getElementById('mesActivo').value;
+      document.getElementById('contadorHistorial').textContent =
+        `Mostrando ${lista.length} movimiento(s) — ${verTodos ? 'Todos los meses' : nombreMesAnio(mesActivo)}`;
+
+      const tbody = document.getElementById('tablaHistorial');
+      if (lista.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-slate-400 text-sm">
+              No se encontraron movimientos con los filtros actuales.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista.map(m => {
+        let badgeTipo = '';
+        let montoClase = '';
+        let signo = '';
+        let cuentaTexto = '';
+
+        if (m.tipo === 'ingreso') {
+          badgeTipo = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Ingreso</span>';
+          montoClase = 'text-emerald-700';
+          signo = '+';
+          cuentaTexto = `<span class="text-slate-400">→</span> <span class="font-semibold text-slate-800">${escapeHTML(m.cuentaDestino)}</span>`;
+        } else if (m.tipo === 'gasto') {
+          badgeTipo = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Gasto</span>';
+          montoClase = 'text-rose-700';
+          signo = '-';
+          cuentaTexto = `<span class="font-semibold text-slate-800">${escapeHTML(m.cuentaOrigen)}</span>`;
+        } else {
+          badgeTipo = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">Traspaso</span>';
+          montoClase = 'text-indigo-700';
+          signo = '⇄ ';
+          cuentaTexto = `<span class="font-semibold text-slate-800">${escapeHTML(m.cuentaOrigen)}</span> <span class="text-indigo-500 font-bold">→</span> <span class="font-semibold text-slate-800">${escapeHTML(m.cuentaDestino)}</span>`;
+        }
+
+        const catTexto = m.subconcepto
+          ? `<span class="font-semibold text-slate-800">${escapeHTML(m.categoria)}</span> <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${escapeHTML(m.subconcepto)}</span>`
+          : `<span class="font-semibold text-slate-800">${escapeHTML(m.categoria)}</span>`;
+
+        const refHTML = m.referencia
+          ? `<div class="text-[11px] text-slate-400 mt-0.5 font-mono">Ref: ${escapeHTML(m.referencia)}</div>`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-slate-600">${escapeHTML(m.fecha)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${badgeTipo}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-xs">${catTexto}</td>
+            <td class="py-3 px-3 min-w-[180px]">
+              <div class="text-xs font-medium text-slate-800">${escapeHTML(m.descripcion)}</div>
+              ${refHTML}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-xs">${cuentaTexto}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-medium">${escapeHTML(m.formaPago)}</span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-sm ${montoClase}">${signo}${formatoMoneda(m.monto)}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-center">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="editarMovimiento('${m.id}')" title="Editar" class="p-1.5 rounded-lg text-slate-500 hover:text-navy-800 hover:bg-slate-100 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button type="button" onclick="duplicarMovimiento('${m.id}')" title="Duplicar" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                </button>
+                <button type="button" onclick="eliminarMovimiento('${m.id}')" title="Eliminar" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function limpiarFiltrosHistorial() {
+      document.getElementById('filtroTipo').value = '';
+      document.getElementById('filtroCategoria').value = '';
+      document.getElementById('filtroCuenta').value = '';
+      document.getElementById('filtroFormaPago').value = '';
+      document.getElementById('filtroTexto').value = '';
+      renderHistorial();
+    }
+
+    /*************************************************************************
+     * 9. REPORTE PDF / IMPRESIÓN FORMAL ESTRUCTURADA
+     *************************************************************************/
+    function imprimirReporteMensual() {
+      const mesActivo = document.getElementById('mesActivo').value;
+      const tituloMes = nombreMesAnio(mesActivo);
+      const movsMes = obtenerMovimientosDelMes(mesActivo);
+      const res = calcularResumenFinanciero(movsMes);
+      const fechaEmision = new Date().toLocaleString('es-MX', {
+        year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      const filasIngresos = res.ingresos.length
+        ? res.ingresos.map(m => `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-2">${escapeHTML(m.fecha)}</td>
+              <td class="py-1.5 px-2 font-medium">${escapeHTML(m.categoria)}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.descripcion)}${m.referencia ? ` <span class="text-slate-500">[Ref: ${escapeHTML(m.referencia)}]</span>` : ''}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.cuentaDestino)}</td>
+              <td class="py-1.5 px-2 text-right font-bold">${formatoMoneda(m.monto)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" class="py-3 text-center text-slate-400">Sin ingresos registrados en este periodo.</td></tr>';
+
+      const filasGastos = res.gastos.length
+        ? res.gastos.map(m => `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-2 whitespace-nowrap">${escapeHTML(m.fecha)}</td>
+              <td class="py-1.5 px-2 font-medium">${escapeHTML(m.categoria)}${m.subconcepto ? ` (${escapeHTML(m.subconcepto)})` : ''}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.descripcion)}${m.referencia ? ` <span class="text-slate-500">[Ref: ${escapeHTML(m.referencia)}]</span>` : ''}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.cuentaOrigen)}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.formaPago)}</td>
+              <td class="py-1.5 px-2 text-right font-bold">${formatoMoneda(m.monto)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="6" class="py-3 text-center text-slate-400">Sin gastos reales registrados en este periodo.</td></tr>';
+
+      const filasTraspasos = res.traspasos.length
+        ? res.traspasos.map(m => `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-2 whitespace-nowrap">${escapeHTML(m.fecha)}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.cuentaOrigen)} → ${escapeHTML(m.cuentaDestino)}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.formaPago)}</td>
+              <td class="py-1.5 px-2">${escapeHTML(m.descripcion)}${m.referencia ? ` <span class="text-slate-500">[Ref: ${escapeHTML(m.referencia)}]</span>` : ''}</td>
+              <td class="py-1.5 px-2 text-right font-bold">${formatoMoneda(m.monto)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" class="py-3 text-center text-slate-400">Sin traspasos entre cuentas en este periodo.</td></tr>';
+
+      const filasCategorias = res.porCategoria.map(cat => {
+        let detalleServ = '';
+        if (cat.nombre === 'Servicios') {
+          const items = cat.subitems.filter(s => s.monto > 0).map(s => `${s.nombre}: ${formatoMoneda(s.monto)}`).join(' | ');
+          if (items) detalleServ = `<div class="text-[10px] text-slate-500 mt-0.5">${items}</div>`;
+        }
+        return `
+          <tr class="border-b border-slate-200">
+            <td class="py-1.5 px-2 font-medium">${cat.nombre}${detalleServ}</td>
+            <td class="py-1.5 px-2 text-right">${cat.porcentaje.toFixed(1)}%</td>
+            <td class="py-1.5 px-2 text-right font-bold">${formatoMoneda(cat.monto)}</td>
+          </tr>`;
+      }).join('');
+
+      const filasCuentas = res.porCuenta.map(c => `
+        <tr class="border-b border-slate-200">
+          <td class="py-1.5 px-2 font-medium">${c.nombre} <span class="text-slate-400 text-[10px]">(${c.tipo})</span></td>
+          <td class="py-1.5 px-2 text-right">${formatoMoneda(c.entradas)}</td>
+          <td class="py-1.5 px-2 text-right">${formatoMoneda(c.salidas)}</td>
+          <td class="py-1.5 px-2 text-right font-bold">${formatoMoneda(c.neto)}</td>
+        </tr>
+      `).join('');
+
+      const htmlPrint = `
+        <div class="border-b-2 border-navy-900 pb-3 mb-5 flex justify-between items-end">
+          <div>
+            <p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Control Financiero Mensual — Documento Auditable</p>
+            <h1 class="text-xl font-extrabold text-navy-900 mt-0.5">Estado de Ingresos y Gastos Mensual - ${tituloMes}</h1>
+          </div>
+          <div class="text-right text-[10px] text-slate-500">
+            <div>Moneda: Pesos Mexicanos (MXN)</div>
+            <div>Fecha de emisión: ${fechaEmision}</div>
+          </div>
+        </div>
+
+        <!-- Resumen Ejecutivo -->
+        <div class="grid grid-cols-4 gap-3 mb-5 avoid-break">
+          <div class="border border-slate-300 rounded-lg p-3">
+            <div class="text-[10px] uppercase font-bold text-slate-500">Ingresos Totales</div>
+            <div class="text-base font-extrabold text-emerald-700 mt-1">${formatoMoneda(res.totalIngresos)}</div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3">
+            <div class="text-[10px] uppercase font-bold text-slate-500">Gastos Reales</div>
+            <div class="text-base font-extrabold text-rose-700 mt-1">${formatoMoneda(res.totalGastos)}</div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3">
+            <div class="text-[10px] uppercase font-bold text-slate-500">Saldo Disponible</div>
+            <div class="text-base font-extrabold text-navy-900 mt-1">${formatoMoneda(res.remanente)}</div>
+          </div>
+          <div class="border-2 border-navy-800 bg-slate-50 rounded-lg p-3">
+            <div class="text-[10px] uppercase font-bold text-navy-800">Pensión Alimenticia</div>
+            <div class="text-base font-extrabold text-navy-900 mt-1">${formatoMoneda(res.totalPension)}</div>
+          </div>
+        </div>
+
+        <!-- Desglose por Categoría y Resumen por Cuenta lado a lado -->
+        <div class="grid grid-cols-2 gap-4 mb-6 avoid-break">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider bg-slate-100 px-2.5 py-1.5 border border-slate-300 text-navy-900">Desglose de Gastos por Categoría</h2>
+            <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-300">
+                  <th class="py-1.5 px-2 text-left">Categoría</th>
+                  <th class="py-1.5 px-2 text-right">%</th>
+                  <th class="py-1.5 px-2 text-right">Importe</th>
+                </tr>
+              </thead>
+              <tbody>${filasCategorias}</tbody>
+              <tfoot>
+                <tr class="bg-slate-100 font-bold">
+                  <td class="py-1.5 px-2">Total Gastos Reales</td>
+                  <td class="py-1.5 px-2 text-right">100%</td>
+                  <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalGastos)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider bg-slate-100 px-2.5 py-1.5 border border-slate-300 text-navy-900">Resumen de Flujo por Cuenta</h2>
+            <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-300">
+                  <th class="py-1.5 px-2 text-left">Cuenta</th>
+                  <th class="py-1.5 px-2 text-right">Entradas</th>
+                  <th class="py-1.5 px-2 text-right">Salidas</th>
+                  <th class="py-1.5 px-2 text-right">Neto</th>
+                </tr>
+              </thead>
+              <tbody>${filasCuentas}</tbody>
+              <tfoot>
+                <tr class="bg-slate-100 font-bold">
+                  <td class="py-1.5 px-2">Consolidado Neto</td>
+                  <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalIngresos + res.totalTraspasos)}</td>
+                  <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalGastos + res.totalTraspasos)}</td>
+                  <td class="py-1.5 px-2 text-right">${formatoMoneda(res.remanente)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabla 1: Ingresos -->
+        <div class="mb-5">
+          <h2 class="text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-900 px-2.5 py-1.5 border border-emerald-200">1. Relación de Ingresos (${res.ingresos.length})</h2>
+          <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-300">
+                <th class="py-1.5 px-2 text-left">Fecha</th>
+                <th class="py-1.5 px-2 text-left">Concepto</th>
+                <th class="py-1.5 px-2 text-left">Descripción / Referencia</th>
+                <th class="py-1.5 px-2 text-left">Cuenta Destino</th>
+                <th class="py-1.5 px-2 text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>${filasIngresos}</tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-bold">
+                <td colspan="4" class="py-1.5 px-2 text-right">Subtotal Ingresos:</td>
+                <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalIngresos)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Tabla 2: Gastos Reales -->
+        <div class="mb-5">
+          <h2 class="text-xs font-bold uppercase tracking-wider bg-rose-50 text-rose-900 px-2.5 py-1.5 border border-rose-200">2. Relación de Gastos Reales (${res.gastos.length})</h2>
+          <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-300">
+                <th class="py-1.5 px-2 text-left">Fecha</th>
+                <th class="py-1.5 px-2 text-left">Categoría</th>
+                <th class="py-1.5 px-2 text-left">Descripción / Referencia</th>
+                <th class="py-1.5 px-2 text-left">Cuenta Origen</th>
+                <th class="py-1.5 px-2 text-left">Forma Pago</th>
+                <th class="py-1.5 px-2 text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>${filasGastos}</tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-bold">
+                <td colspan="5" class="py-1.5 px-2 text-right">Subtotal Gastos Reales:</td>
+                <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalGastos)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Tabla 3: Traspasos entre Cuentas -->
+        <div class="mb-6">
+          <h2 class="text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-900 px-2.5 py-1.5 border border-indigo-200">3. Traspasos y Pagos entre Cuentas Propias (${res.traspasos.length}) — Solo Trazabilidad (No duplican gasto)</h2>
+          <table class="w-full border-collapse border-x border-b border-slate-300 text-[11px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-300">
+                <th class="py-1.5 px-2 text-left">Fecha</th>
+                <th class="py-1.5 px-2 text-left">Origen → Destino</th>
+                <th class="py-1.5 px-2 text-left">Forma Pago</th>
+                <th class="py-1.5 px-2 text-left">Descripción / Referencia</th>
+                <th class="py-1.5 px-2 text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>${filasTraspasos}</tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-bold">
+                <td colspan="4" class="py-1.5 px-2 text-right">Total Movilizado en Traspasos:</td>
+                <td class="py-1.5 px-2 text-right">${formatoMoneda(res.totalTraspasos)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="pt-4 border-t border-slate-300 text-[10px] text-slate-500 flex justify-between avoid-break">
+          <span>Nota: Los traspasos entre cuentas propias se muestran por separado para acreditar el origen de fondos sin duplicar el gasto mensual.</span>
+          <span>Control Financiero Mensual</span>
+        </div>
+      `;
+
+      document.getElementById('printReport').innerHTML = htmlPrint;
+      window.print();
+    }
+
+    /*************************************************************************
+     * 10. EXPORTACIÓN A EXCEL (CSV UTF-8 BOM) Y RESPALDO JSON
+     *************************************************************************/
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportarCSVMes() {
+      const mesActivo = document.getElementById('mesActivo').value || 'Todos';
+      const movsMes = obtenerMovimientosDelMes(mesActivo);
+      if (movsMes.length === 0) {
+        mostrarToast('No hay movimientos en el mes seleccionado para exportar.', 'error');
+        return;
+      }
+
+      const res = calcularResumenFinanciero(movsMes);
+      const lineas = [];
+
+      // Bloque de Resumen Mensual
+      lineas.push([csvEscape(`ESTADO DE INGRESOS Y GASTOS MENSUAL - ${nombreMesAnio(mesActivo)}`)].join(','));
+      lineas.push([csvEscape('Concepto'), csvEscape('Importe (MXN)')].join(','));
+      lineas.push([csvEscape('Ingresos Totales'), res.totalIngresos.toFixed(2)].join(','));
+      lineas.push([csvEscape('Gastos Reales del Mes'), res.totalGastos.toFixed(2)].join(','));
+      lineas.push([csvEscape('Saldo Disponible / Remanente'), res.remanente.toFixed(2)].join(','));
+      lineas.push([csvEscape('Total Pensión Alimenticia'), res.totalPension.toFixed(2)].join(','));
+      lineas.push([csvEscape('Total Traspasos entre Cuentas (Trazabilidad)'), res.totalTraspasos.toFixed(2)].join(','));
+      lineas.push('');
+
+      // Resumen por cuenta
+      lineas.push([csvEscape('RESUMEN POR CUENTA'), csvEscape('Entradas'), csvEscape('Salidas'), csvEscape('Saldo Neto')].join(','));
+      res.porCuenta.forEach(c => {
+        lineas.push([csvEscape(c.nombre), c.entradas.toFixed(2), c.salidas.toFixed(2), c.neto.toFixed(2)].join(','));
+      });
+      lineas.push('');
+
+      // Tabla estructurada de movimientos
+      lineas.push([
+        csvEscape('Fecha'),
+        csvEscape('Tipo'),
+        csvEscape('Categoría / Concepto'),
+        csvEscape('Subconcepto'),
+        csvEscape('Descripción'),
+        csvEscape('Folio / Referencia'),
+        csvEscape('Cuenta Origen'),
+        csvEscape('Cuenta Destino'),
+        csvEscape('Forma de Pago'),
+        csvEscape('Monto (MXN)')
+      ].join(','));
+
+      movsMes.forEach(m => {
+        lineas.push([
+          csvEscape(m.fecha),
+          csvEscape(m.tipo.toUpperCase()),
+          csvEscape(m.categoria),
+          csvEscape(m.subconcepto || ''),
+          csvEscape(m.descripcion),
+          csvEscape(m.referencia || ''),
+          csvEscape(m.cuentaOrigen || ''),
+          csvEscape(m.cuentaDestino || ''),
+          csvEscape(m.formaPago || ''),
+          m.monto.toFixed(2)
+        ].join(','));
+      });
+
+      const csvContenido = '\uFEFF' + lineas.join('\r\n');
+      descargarArchivo(csvContenido, `Control_Gastos_${mesActivo}.csv`, 'text/csv;charset=utf-8;');
+      mostrarToast(`Archivo Control_Gastos_${mesActivo}.csv descargado.`, 'success');
+    }
+
+    function exportarRespaldoJSON() {
+      const payload = {
+        aplicacion: 'Control Financiero Mensual',
+        version: 2,
+        fechaRespaldo: new Date().toISOString(),
+        totalRegistros: movimientos.length,
+        movimientos
+      };
+      const fechaStr = new Date().toISOString().slice(0, 10);
+      descargarArchivo(JSON.stringify(payload, null, 2), `Respaldo_Control_Financiero_${fechaStr}.json`, 'application/json');
+      mostrarToast('Respaldo JSON guardado correctamente.', 'success');
+    }
+
+    function procesarArchivoRespaldo(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          const listaImportada = Array.isArray(data) ? data : data.movimientos;
+          if (!Array.isArray(listaImportada)) {
+            throw new Error('Formato de respaldo inválido.');
+          }
+
+          abrirModal(
+            'Restaurar Respaldo JSON',
+            `Se encontraron ${listaImportada.length} movimiento(s) en el archivo "${file.name}". Al restaurar, se reemplazará el historial actual guardado en este navegador.`,
+            'Restaurar respaldo',
+            () => {
+              movimientos = listaImportada;
+              guardarStorage();
+              renderTodo();
+              mostrarToast(`Respaldo restaurado (${movimientos.length} movimientos).`, 'success');
+            }
+          );
+        } catch (err) {
+          console.error(err);
+          mostrarToast('El archivo seleccionado no es un respaldo JSON válido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function descargarArchivo(contenido, nombreArchivo, tipoMime) {
+      const blob = new Blob([contenido], { type: tipoMime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombreArchivo;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /*************************************************************************
+     * 11. DATOS DE EJEMPLO Y BORRADO SEGURO (CON MODAL)
+     *************************************************************************/
+    function solicitarCargarEjemplo() {
+      const mes = document.getElementById('mesActivo').value;
+      const movsMes = obtenerMovimientosDelMes(mes);
+      if (movsMes.length > 0) {
+        abrirModal(
+          'Cargar ejemplo ilustrativo',
+          `Ya existen ${movsMes.length} movimientos en ${nombreMesAnio(mes)}. ¿Deseas agregar los movimientos de ejemplo adicionales a este mes?`,
+          'Agregar ejemplo',
+          () => cargarDatosEjemplo(mes)
+        );
+      } else {
+        cargarDatosEjemplo(mes);
+      }
+    }
+
+    function cargarDatosEjemplo(mes) {
+      const ejemplos = [
+        {
+          id: generarId(), tipo: 'ingreso', fecha: `${mes}-01`, monto: 18500,
+          categoria: 'Nómina Quincenal', subconcepto: '', cuentaOrigen: '', cuentaDestino: 'Nómina BBVA',
+          formaPago: 'Depósito / Nómina', descripcion: 'Pago 1ra quincena de nómina', referencia: 'NOM-Q1'
+        },
+        {
+          id: generarId(), tipo: 'ingreso', fecha: `${mes}-15`, monto: 18500,
+          categoria: 'Nómina Quincenal', subconcepto: '', cuentaOrigen: '', cuentaDestino: 'Nómina BBVA',
+          formaPago: 'Depósito / Nómina', descripcion: 'Pago 2da quincena de nómina', referencia: 'NOM-Q2'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-02`, monto: 8000,
+          categoria: 'Pensión Alimenticia', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: '',
+          formaPago: 'Transferencia SPEI', descripcion: 'Depósito mensual de pensión alimenticia', referencia: 'SPEI-PEN-001'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-03`, monto: 7500,
+          categoria: 'Renta', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: '',
+          formaPago: 'Transferencia SPEI', descripcion: 'Renta mensual departamento', referencia: 'SPEI-REN-002'
+        },
+        {
+          id: generarId(), tipo: 'traspaso', fecha: `${mes}-04`, monto: 1000,
+          categoria: 'Traspaso entre cuentas', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: 'Rappi Crédito',
+          formaPago: 'Transferencia SPEI', descripcion: 'Traspaso de BBVA a Rappi Crédito para gastos', referencia: 'SPEI-RAP-1000'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-05`, monto: 890,
+          categoria: 'Alimentos / Súper', subconcepto: '', cuentaOrigen: 'Rappi Crédito', cuentaDestino: '',
+          formaPago: 'Tarjeta de Crédito', descripcion: 'Compra de despensa semanal en Súper', referencia: 'TKT-SUP-412'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-08`, monto: 680,
+          categoria: 'Servicios', subconcepto: 'CFE', cuentaOrigen: 'Klar Débito', cuentaDestino: '',
+          formaPago: 'Tarjeta de Débito', descripcion: 'Recibo bimestral de luz CFE', referencia: 'CFE-99421'
+        },
+        {
+          id: generarId(), tipo: 'traspaso', fecha: `${mes}-07`, monto: 1500,
+          categoria: 'Traspaso entre cuentas', subconcepto: '', cuentaOrigen: 'Nómina BBVA', cuentaDestino: 'Klar Débito',
+          formaPago: 'Transferencia SPEI', descripcion: 'Fondeo a Klar Débito para pago de servicios', referencia: 'SPEI-KLR-1500'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-10`, monto: 340,
+          categoria: 'Servicios', subconcepto: 'SIAPA', cuentaOrigen: 'Klar Débito', cuentaDestino: '',
+          formaPago: 'Tarjeta de Débito', descripcion: 'Pago mensual de agua SIAPA', referencia: 'SIAPA-7721'
+        },
+        {
+          id: generarId(), tipo: 'gasto', fecha: `${mes}-12`, monto: 729,
+          categoria: 'Servicios', subconcepto: 'Totalplay', cuentaOrigen: 'Ualá Crédito', cuentaDestino: '',
+          formaPago: 'Domiciliación', descripcion: 'Internet y telefonía Totalplay', referencia: 'TP-88401'
+        }
+      ];
+
+      movimientos = [...ejemplos, ...movimientos];
+      guardarStorage();
+      renderTodo();
+      mostrarToast(`Ejemplo cargado en ${nombreMesAnio(mes)}. Revisa cómo el traspaso a Rappi no duplica el gasto.`, 'success');
+    }
+
+    function solicitarBorrarMesOAll() {
+      const mes = document.getElementById('mesActivo').value;
+      const movsMes = obtenerMovimientosDelMes(mes);
+      if (movimientos.length === 0) {
+        mostrarToast('No hay registros para borrar.', 'info');
+        return;
+      }
+
+      const extra = document.getElementById('modalExtraOpciones');
+      extra.classList.remove('hidden');
+      extra.innerHTML = `
+        <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input type="radio" name="alcanceBorrado" value="mes" checked class="text-rose-600 focus:ring-rose-500" />
+          <span>Borrar solo los movimientos de <strong>${nombreMesAnio(mes)}</strong> (${movsMes.length})</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input type="radio" name="alcanceBorrado" value="todo" class="text-rose-600 focus:ring-rose-500" />
+          <span>Borrar <strong>todo el historial</strong> (${movimientos.length} registros)</span>
+        </label>
+      `;
+
+      abrirModal(
+        'Eliminar registros',
+        'Esta acción no se puede deshacer. Te recomendamos guardar un Respaldo JSON antes de continuar.',
+        'Eliminar definitivamente',
+        () => {
+          const alcance = document.querySelector('input[name="alcanceBorrado"]:checked')?.value || 'mes';
+          if (alcance === 'todo') {
+            movimientos = [];
+            mostrarToast('Se eliminó todo el historial.', 'info');
+          } else {
+            movimientos = movimientos.filter(m => !m.fecha || !m.fecha.startsWith(mes));
+            mostrarToast(`Se eliminaron los registros de ${nombreMesAnio(mes)}.`, 'info');
+          }
+          cancelarEdicion();
+          guardarStorage();
+          renderTodo();
+        },
+        true
+      );
+    }
+
+    /*************************************************************************
+     * 12. MODAL PERSONALIZADO Y NOTIFICACIONES TOAST
+     *************************************************************************/
+    function abrirModal(titulo, mensaje, textoConfirmar, callback, esPeligro = false) {
+      document.getElementById('modalTitulo').textContent = titulo;
+      document.getElementById('modalMensaje').textContent = mensaje;
+      const btn = document.getElementById('modalBtnConfirmar');
+      btn.textContent = textoConfirmar;
+      btn.className = esPeligro
+        ? 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition'
+        : 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-navy-800 hover:bg-navy-900 transition';
+
+      accionModalConfirmar = callback;
+      btn.onclick = () => {
+        const fn = accionModalConfirmar;
+        cerrarModal();
+        if (fn) fn();
+      };
+
+      document.getElementById('modalConfirm').classList.remove('hidden');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalConfirm').classList.add('hidden');
+      const extra = document.getElementById('modalExtraOpciones');
+      extra.classList.add('hidden');
+      extra.innerHTML = '';
+      accionModalConfirmar = null;
+    }
+
+    function mostrarToast(mensaje, tipo = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colores = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-navy-900 text-white border-navy-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 ${colores[tipo] || colores.info}`;
+      el.textContent = mensaje;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    // Arrancar aplicación al cargar el DOM
+    window.addEventListener('DOMContentLoaded', inicializarApp);
+  </script>
+</body>
+</html>
