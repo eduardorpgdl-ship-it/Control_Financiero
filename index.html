@@ -629,8 +629,8 @@
           totalIngresos += monto;
         } else if (m.tipo === 'gasto') {
           totalGastos += monto;
-          const cat = m.categoria && (cat in gastosPorRubro) ? m.categoria : 'Otros';
-          gastosPorRubro[cat] = (gastosPorRubro[cat] || 0) + monto;
+          const rubro = m.categoria && (m.categoria in gastosPorRubro) ? m.categoria : 'Otros';
+          gastosPorRubro[rubro] = (gastosPorRubro[rubro] || 0) + monto;
         }
       });
 
