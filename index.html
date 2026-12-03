@@ -8,8 +8,12 @@
   <style>
     @media print {
       .no-print { display: none !important; }
-      body { background: #ffffff !important; color: #111827 !important; }
-      .print-break { break-inside: avoid; }
+      body { background: #ffffff !important; color: #111827 !important; font-size: 12px; }
+      main { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      section { box-shadow: none !important; border-color: #cbd5e1 !important; page-break-inside: avoid; break-inside: avoid; }
+      .print-break { page-break-inside: avoid; break-inside: avoid; }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      th, td { border-bottom: 1px solid #e2e8f0 !important; padding: 6px 8px !important; }
     }
   </style>
 </head>
@@ -84,8 +88,13 @@
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resumen Ejecutivo</p>
           <h2 id="titulo-mes-resumen" class="text-lg font-bold text-slate-900">Noviembre 2026</h2>
         </div>
-        <div class="text-xs text-slate-500">
-          Traspasos excluidos del gasto real • Usuario: <span id="info-usuario" class="font-medium text-slate-700">Respaldo local</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="text-xs text-slate-500">
+            Traspasos excluidos del gasto real • Usuario: <span id="info-usuario" class="font-medium text-slate-700">Respaldo local</span>
+          </div>
+          <button id="btn-imprimir-mes" type="button" class="no-print bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">
+            Imprimir mes activo
+          </button>
         </div>
       </div>
 
@@ -615,6 +624,7 @@
       const [anio, mesNum] = mesSel.split('-');
       const nombreMes = MESES_ES[(parseInt(mesNum, 10) || 1) - 1] || '';
       document.getElementById('titulo-mes-resumen').textContent = `${nombreMes} ${anio}`;
+      document.title = nombreMes && anio ? `Control Financiero - ${nombreMes} ${anio}` : 'Control Financiero Mensual';
 
       const movMes = movimientos.filter(m => (m.mes || (m.fecha || '').slice(0, 7)) === mesSel);
 
@@ -839,10 +849,13 @@
       }
     });
 
-    // Imprimir / PDF
-    document.getElementById('btn-imprimir').addEventListener('click', () => {
+    // Imprimir / PDF del mes activo
+    function imprimirReporteMes() {
+      renderizarTodo();
       window.print();
-    });
+    }
+    document.getElementById('btn-imprimir').addEventListener('click', imprimirReporteMes);
+    document.getElementById('btn-imprimir-mes').addEventListener('click', imprimirReporteMes);
 
     // Eventos de UI
     elTipoMov.addEventListener('change', actualizarCamposPorTipo);
